@@ -121,3 +121,23 @@ test("day summary finds the peak and the worst hours", () => {
   assert.deepEqual(s.worstRanges.map((r) => [r.startHour, r.endHour]), [[12, 15]]);
   assert.equal(s.dangerHours, 8);
 });
+
+test("safe windows: an all-safe day gives one 5 AM–8 PM window; no data gives no days", () => {
+  const d = "2024-12-09";
+  const [day] = safeWindows(assessHours(Array.from({ length: 24 }, (_, h) => hourAt(d, h, 0)), "heavy"));
+  assert.deepEqual(day.windows.map((w) => [w.startHour, w.endHour]), [[5, 20]]);
+  assert.equal(day.safeHours, 15);
+  assert.deepEqual(safeWindows([]), []);
+});
+
+test("safe windows: a day with only night hours has no covered work hours", () => {
+  const d = "2024-12-09";
+  const [day] = safeWindows(assessHours([21, 22, 23].map((h) => hourAt(d, h, 0)), "moderate"));
+  assert.equal(day.coveredWorkHours, 0);
+  assert.deepEqual(day.windows, []);
+});
+
+test("heavy work never goes above Extreme, even with a future offset", () => {
+  const h = { time: "2024-05-27T14:00", date: "2024-05-27", hour: 14, temp: 47, feelsLike: 47, humidity: 10 };
+  assert.equal(riskFor(h, "heavy", 2).level, 3);
+});

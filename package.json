@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:heat": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/test-heat.ts"
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/*.test.ts",
+    "test:heat": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/heat.test.ts",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "next": "16.5.1",
