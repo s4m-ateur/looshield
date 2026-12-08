@@ -103,13 +103,13 @@ Open http://localhost:3000. To get AI plans, put a free Google AI Studio key in 
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests (Node's built-in runner, no extra packages) |
+| `npm test` | Unit tests (Vitest) |
 | `npm run lint` / `npm run typecheck` | ESLint / strict TypeScript |
 | `npm run check` | Lint + typecheck + tests + production build |
 
 ## Quality, testing and security
 
-- **Tests (49):** wet-bulb formula, every threshold, workload rule, +°C offset, safe windows, Open-Meteo parsing and errors (mocked `fetch`), Hindi/English date and time labels, plan validation and fallback, EN/HI string parity, WhatsApp message length and encoding.
+- **Tests (53, Vitest):** `/api/plan` validation (valid → 200 fallback, invalid → 400/413/415), wet-bulb formula, every threshold, workload rule, +°C offset, safe windows, Open-Meteo parsing and errors (mocked `fetch`), Hindi/English date and time labels, plan validation and fallback, EN/HI string parity, WhatsApp message length and encoding.
 - **CI:** lint, type check, tests, build and `npm audit` on every push.
 - **Security:** the Gemini key stays on the server (never in the browser bundle or git); request size limits, input validation and rate limiting on `/api/plan`; strict Content-Security-Policy and security headers.
 - **Accessibility:** mobile-first at 375 px, sunlight-friendly contrast, 44 px+ tap targets, labelled controls, screen-reader announcements, reduced-motion support.

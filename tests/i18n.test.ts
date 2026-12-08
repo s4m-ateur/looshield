@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { futureDayPhrase, STRINGS } from "../lib/i18n.ts";
 import { buildShareMessage, whatsappUrl } from "../lib/share.ts";

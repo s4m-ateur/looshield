@@ -1,6 +1,6 @@
 // Quick checks for lib/heat.ts. Run with: npm run test:heat
 // Uses Node's built-in test runner and TypeScript type stripping (Node 22.6+), no extra packages.
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import {
   assessHours,

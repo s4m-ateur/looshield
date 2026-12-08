@@ -1,5 +1,5 @@
 // Tests for the safety-plan request/response validation and the rule-based fallback plan.
-import { afterEach, test } from "node:test";
+import { afterEach, test } from "vitest";
 import assert from "node:assert/strict";
 import { clip, MAX_SHARE_CHARS, parsePlanRequest, parseSafetyPlan, summariseForPrompt, type PlanRequest } from "../lib/plan.ts";
 import { EMERGENCY_LINE, fallbackPlan } from "../lib/fallbackPlan.ts";
