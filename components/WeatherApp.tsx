@@ -17,6 +17,7 @@ import { dayLabel, formatDate, formatHour, formatRange } from "@/lib/format";
 import StepHeading from "@/components/StepHeading";
 import WhyLooShield from "@/components/WhyLooShield";
 import { useLang } from "@/components/LangProvider";
+import { futureDayPhrase } from "@/lib/i18n";
 import { placeName } from "@/components/LocationPicker";
 import {
   getArchive,
@@ -169,10 +170,7 @@ export default function WeatherApp() {
     const future = {
       hoursNow: baseDays.find((d) => d.date === glanceDay.date)?.safeHours ?? 0,
       hoursFuture: glanceDay.safeHours,
-      dayPhrase:
-        !replay && glanceDay.date === today
-          ? t.future.today
-          : t.future.onDay(replay ? formatDate(glanceDay.date, false, lang) : labelFor(glanceDay.date)),
+      dayPhrase: futureDayPhrase(glanceDay.date, today, lang),
     };
 
     return {

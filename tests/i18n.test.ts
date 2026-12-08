@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STRINGS } from "../lib/i18n.ts";
+import { futureDayPhrase, STRINGS } from "../lib/i18n.ts";
 import { buildShareMessage, whatsappUrl } from "../lib/share.ts";
 import { MAX_SHARE_CHARS } from "../lib/plan.ts";
 
@@ -53,4 +53,20 @@ test("share message: replay note first, always under the length limit", () => {
 
 test("Hindi risk labels match the spec", () => {
   assert.deepEqual(Object.values(STRINGS.hi.risk.label), ["सुरक्षित", "सावधान", "खतरा", "अत्यधिक खतरा"]);
+});
+test("future slider names the day naturally: today, tomorrow (after 8 PM), or a date", () => {
+  const today = "2026-12-09";
+  assert.equal(futureDayPhrase("2026-12-09", today, "en"), "today");
+  assert.equal(futureDayPhrase("2026-12-10", today, "en"), "tomorrow");
+  assert.equal(futureDayPhrase("2026-12-10", today, "hi"), "कल");
+  assert.equal(futureDayPhrase("2024-05-26", undefined, "en"), "on Sun, 26 May");
+  assert.match(futureDayPhrase("2024-05-26", undefined, "hi"), /26 मई को$/);
+  assert.equal(
+    STRINGS.en.future.same("1", futureDayPhrase("2026-12-10", today, "en"), 15),
+    "In a +1°C world, safe working hours tomorrow stay at 15.",
+  );
+  assert.equal(
+    STRINGS.hi.future.same("1", futureDayPhrase("2026-12-10", today, "hi"), 15),
+    "+1°C ज़्यादा गर्म दुनिया में भी, कल काम के सुरक्षित घंटे 15 ही रहते हैं।",
+  );
 });

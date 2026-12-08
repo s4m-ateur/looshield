@@ -1,6 +1,6 @@
 // All UI text in English and Hindi (plain everyday Hindi, Devanagari).
 // Components read these through useLang() from components/LangProvider.tsx.
-import type { Lang } from "./format.ts";
+import { addDays, formatDate, type Lang } from "./format.ts";
 
 export type { Lang };
 export const LANGS: Lang[] = ["en", "hi"];
@@ -108,6 +108,7 @@ export type Strings = {
     badge: (x: string) => string;
     planNote: string;
     today: string;
+    tomorrow: string;
     onDay: (d: string) => string;
   };
   why: { heading: string; body: [string, string, string, string, string]; steps: { title: string; text: string }[] };
@@ -260,6 +261,7 @@ const en: Strings = {
     badge: (x) => `🌡️ +${x}°C future view, not the forecast`,
     planNote: "The safety plan below uses the real data (+0°C).",
     today: "today",
+    tomorrow: "tomorrow",
     onDay: (d) => `on ${d}`,
   },
   why: {
@@ -433,6 +435,7 @@ const hi: Strings = {
     badge: (x) => `🌡️ +${x}°C भविष्य का अनुमान, आज का मौसम नहीं`,
     planNote: "नीचे का सुरक्षा प्लान असली डेटा (+0°C) पर बना है।",
     today: "आज",
+    tomorrow: "कल",
     onDay: (d) => `${d} को`,
   },
   why: {
@@ -482,3 +485,14 @@ const hi: Strings = {
 };
 
 export const STRINGS: Record<Lang, Strings> = { en, hi };
+
+/**
+ * The day in the future-slider sentence: "today" / "आज", "tomorrow" / "कल", else "on Sun, 26 May" / "रवि, 26 मई को".
+ * `today` is the city's local date (omit it in replay mode, where only real dates are used).
+ */
+export function futureDayPhrase(date: string, today: string | undefined, lang: Lang): string {
+  const f = STRINGS[lang].future;
+  if (today && date === today) return f.today;
+  if (today && date === addDays(today, 1)) return f.tomorrow;
+  return f.onDay(formatDate(date, false, lang));
+}
