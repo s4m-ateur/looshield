@@ -26,6 +26,7 @@ const JOB_NAMES: Record<PlanRequest["jobId"], string> = {
 const SYSTEM_PROMPT = `You write short heat-safety plans for outdoor workers in India.
 Rules:
 - Use simple words and short sentences. Be respectful and practical. No jargon.
+- Be brief: every bullet is one sentence of at most 15 words.
 - Use only the times given in the risk summary. Do not invent temperatures or times.
 - Match the tone to the risk: if the day is Safe, say so plainly and do not exaggerate.
 - Never give medicine names or doses.
@@ -37,11 +38,15 @@ const PLAN_SCHEMA = {
   type: "object",
   properties: {
     headline: { type: "string", description: "One short line, under 100 characters." },
-    workPlan: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 5, description: "When to work and when to stop, with specific times." },
+    workPlan: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 4, description: "When to work and when to stop, with specific times. One short sentence each." },
     waterAndBreaks: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 3 },
-    warningSigns: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 4 },
+    warningSigns: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 3 },
     emergency: { type: "string", description: "One line including 112 and 108." },
-    shareText: { type: "string", description: "WhatsApp-ready summary under 450 characters." },
+    shareText: {
+      type: "string",
+      description:
+        "WhatsApp-ready summary under 300 characters: the city, today's safe work times, 2-3 key tips, and 112 / 108 for emergencies.",
+    },
   },
   required: ["headline", "workPlan", "waterAndBreaks", "warningSigns", "emergency", "shareText"],
 };

@@ -89,6 +89,11 @@ export type Strings = {
     retry: string;
     share: string;
     shareHint: string;
+    copy: string;
+    copied: string;
+    copyFailed: string;
+    shareReplay: string;
+    shareEmergency: string;
   };
   why: { heading: string; body: [string, string, string, string, string]; steps: { title: string; text: string }[] };
   info: {
@@ -221,6 +226,11 @@ const en: Strings = {
     retry: "Try the AI plan again",
     share: "Share on WhatsApp",
     shareHint: "Send this plan to your family, team or contractor.",
+    copy: "Copy text",
+    copied: "Copied!",
+    copyFailed: "Could not copy. Please select the text and copy it.",
+    shareReplay: "⏪ Replay of a real heatwave (Delhi, May 2024), not today's forecast.",
+    shareEmergency: "Emergency: call 112, ambulance 108.",
   },
   why: {
     heading: "Why LooShield?",
@@ -317,7 +327,7 @@ const hi: Strings = {
     announce: (place, job, focus, level, next) => `${place}, ${job} के लिए गर्मी का खतरा तैयार है। ${focus}: ${level}। ${next}।`,
   },
   risk: {
-    label: { 0: "सुरक्षित", 1: "सावधान", 2: "खतरा", 3: "बहुत खतरा" },
+    label: { 0: "सुरक्षित", 1: "सावधान", 2: "खतरा", 3: "अत्यधिक खतरा" },
     advice: {
       0: "सामान्य काम करें, बीच-बीच में पानी पीते रहें।",
       1: "काम करें, पर बार-बार पानी पिएँ और छाँव में आराम करें।",
@@ -374,6 +384,11 @@ const hi: Strings = {
     retry: "AI प्लान फिर से लाएँ",
     share: "WhatsApp पर भेजें",
     shareHint: "यह प्लान अपने परिवार, साथियों या ठेकेदार को भेजें।",
+    copy: "टेक्स्ट कॉपी करें",
+    copied: "कॉपी हो गया!",
+    copyFailed: "कॉपी नहीं हुआ। टेक्स्ट चुनकर कॉपी करें।",
+    shareReplay: "⏪ यह मई 2024 की असली लू (दिल्ली) का रीप्ले है, आज का मौसम नहीं।",
+    shareEmergency: "आपात स्थिति में 112, एम्बुलेंस 108 पर कॉल करें।",
   },
   why: {
     heading: "LooShield क्यों?",
@@ -395,10 +410,10 @@ const hi: Strings = {
     heuristic: ["यह सलाह के लिए एक ", "आसान अनुमान (simplified heuristic)", " है, कोई डॉक्टरी या सरकारी मानक नहीं।"],
     intro: ["हर घंटे के लिए हम दो चीज़ें देखते हैं और जो ", "ज़्यादा खराब", " हो, वही लेते हैं:"],
     feelsTitle: "महसूस होने वाला तापमान",
-    feels: (c, d, e) => `: ${c}°C से कम सुरक्षित, ${c}–${d}°C सावधान, ${d}–${e}°C खतरा, ${e}°C या ज़्यादा बहुत खतरा।`,
+    feels: (c, d, e) => `: ${c}°C से कम सुरक्षित, ${c}–${d}°C सावधान, ${d}–${e}°C खतरा, ${e}°C या ज़्यादा अत्यधिक खतरा।`,
     wetTitle: "वेट-बल्ब तापमान",
     wet: (c, d, e) =>
-      ` (गर्मी + नमी; यह ज़्यादा हो तो पसीने से शरीर ठंडा नहीं होता): ${c}°C से कम सुरक्षित, ${c}–${d}°C सावधान, ${d}–${e}°C खतरा, ${e}°C या ज़्यादा बहुत खतरा। Stull (2011) फ़ॉर्मूले से।`,
+      ` (गर्मी + नमी; यह ज़्यादा हो तो पसीने से शरीर ठंडा नहीं होता): ${c}°C से कम सुरक्षित, ${c}–${d}°C सावधान, ${d}–${e}°C खतरा, ${e}°C या ज़्यादा अत्यधिक खतरा। Stull (2011) फ़ॉर्मूले से।`,
     heavyTitle: "भारी काम",
     heavy: " (निर्माण, खेती) से शरीर ज़्यादा गर्म होता है, इसलिए जो घंटा सुरक्षित नहीं है उसका खतरा एक स्तर बढ़ा दिया जाता है।",
     windowTitle: "सुरक्षित समय",

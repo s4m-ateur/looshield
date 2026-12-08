@@ -107,7 +107,7 @@ export default function SafetyPlan({ request }: Props) {
             <span aria-hidden="true">🚑 </span>
             {current.plan.emergency}
           </p>
-          <ShareButton text={current.plan.shareText} />
+          <ShareButton text={current.plan.shareText} replay={request.replay} />
           {current.source === "fallback" && (
             <button
               type="button"

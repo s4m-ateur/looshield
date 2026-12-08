@@ -132,8 +132,8 @@ export function fallbackPlan(req: PlanRequest): SafetyPlan {
 
   const shareText = clip(
     hi
-      ? `🛡️ LooShield, ${city}: ${headline} ${workPlan[0]} पानी पीते रहें। लू के लक्षण दिखें तो 108 पर कॉल करें।`
-      : `🛡️ LooShield, ${city}: ${headline} ${workPlan[0]} Keep drinking water. Heat stroke signs? Call 108.`,
+      ? `🛡️ LooShield, ${city}: ${headline} ${workPlan[0]} हर 20 मिनट पानी पिएँ, हर घंटे छाँव में आराम करें। चक्कर, उलझन या बेहोशी हो तो तुरंत 112 / 108 पर कॉल करें।`
+      : `🛡️ LooShield, ${city}: ${headline} ${workPlan[0]} Drink water every 20 minutes and rest in shade every hour. Dizzy, confused or fainting? Call 112 / 108 at once.`,
     MAX_SHARE_CHARS,
   );
 
