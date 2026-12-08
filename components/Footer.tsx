@@ -40,7 +40,7 @@ export default function Footer() {
             href="https://open-meteo.com/"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-loo-800 underline underline-offset-2"
+            className="inline-flex min-h-11 items-center font-semibold text-loo-800 underline underline-offset-2"
           >
             Open-Meteo.com
           </a>{" "}

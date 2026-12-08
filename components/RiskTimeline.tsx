@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { RISK_LEVELS, type HourRisk } from "@/lib/heat";
 import type { HourPoint } from "@/lib/weather";
-import { formatHour } from "@/lib/format";
+import { formatHour, formatRange } from "@/lib/format";
 import { RISK_STYLE } from "@/components/riskStyles";
 import { useLang } from "@/components/LangProvider";
 
@@ -22,6 +22,17 @@ const MIN_PX = 28;
 const MAX_PX = 120;
 const barHeight = (c: number) =>
   Math.round(MIN_PX + ((Math.min(MAX_C, Math.max(MIN_C, c)) - MIN_C) / (MAX_C - MIN_C)) * (MAX_PX - MIN_PX));
+
+/** Runs of consecutive hours at the same risk level, e.g. 10–18 h Extreme (end hour exclusive). */
+function levelRuns(hours: HourRisk<HourPoint>[]) {
+  const runs: { start: number; end: number; level: HourRisk<HourPoint>["level"] }[] = [];
+  for (const h of hours) {
+    const last = runs[runs.length - 1];
+    if (last && last.level === h.level && last.end === h.hour) last.end = h.hour + 1;
+    else runs.push({ start: h.hour, end: h.hour + 1, level: h.level });
+  }
+  return runs;
+}
 
 export default function RiskTimeline({ hours, labelFor, title, nowTime }: Props) {
   const { t, lang } = useLang();
@@ -56,6 +67,21 @@ export default function RiskTimeline({ hours, labelFor, title, nowTime }: Props)
           </li>
         ))}
       </ul>
+
+      {/* Text version for screen readers: the visual strips below are hidden from them. */}
+      <div className="sr-only">
+        <h3>{tl.textSummary}</h3>
+        <ul>
+          {groups.map((g) => (
+            <li key={g.date}>
+              {labelFor(g.date)}:{" "}
+              {levelRuns(g.hours)
+                .map((r) => `${formatRange(r.start, r.end, lang)} ${t.risk.label[r.level]}`)
+                .join("; ")}
+            </li>
+          ))}
+        </ul>
+      </div>
 
       {/* Whole-period overview: one cell per hour, day separators, "now" marker. */}
       <div className="mt-4" aria-hidden="true">

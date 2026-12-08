@@ -69,6 +69,8 @@ export type Strings = {
     wind: string;
     hint: string;
     barLabel: (day: string, hour: string, isNow: boolean, level: string, c: number) => string;
+    /** Heading of the screen-reader-only text version of the timeline. */
+    textSummary: string;
   };
   windows: {
     heading: string;
@@ -221,6 +223,7 @@ const en: Strings = {
     uv: "UV index",
     wind: "Wind",
     hint: "Tap an hour for details · swipe for more",
+    textSummary: "Heat risk by time of day (text version)",
     barLabel: (day, hour, isNow, level, c) => `${day} ${hour}${isNow ? " (now)" : ""}: ${level}, feels like ${c}°C`,
   },
   windows: {
@@ -395,6 +398,7 @@ const hi: Strings = {
     uv: "UV इंडेक्स",
     wind: "हवा",
     hint: "जानकारी के लिए किसी घंटे पर टैप करें · आगे देखने के लिए स्वाइप करें",
+    textSummary: "दिन के समय के हिसाब से गर्मी का खतरा (लिखित रूप)",
     barLabel: (day, hour, isNow, level, c) => `${day} ${hour}${isNow ? " (अभी)" : ""}: ${level}, महसूस ${c}°C`,
   },
   windows: {

@@ -147,7 +147,7 @@ export default function LocationPicker({ selected, onSelect }: Props) {
           placeholder={t.location.placeholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="min-h-12 min-w-0 flex-1 rounded-lg border-2 border-stone-500 bg-white px-3 text-lg placeholder:text-stone-500 focus:border-loo-600 focus:outline-none"
+          className="min-h-12 min-w-0 flex-1 rounded-lg border-2 border-stone-500 bg-white px-3 text-lg placeholder:text-stone-500 focus:border-loo-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-loo-300"
         />
         <button
           type="submit"
