@@ -2,7 +2,7 @@ import { FEELS_LIKE_THRESHOLDS as F, WET_BULB_THRESHOLDS as W } from "@/lib/heat
 
 export default function RiskInfo() {
   return (
-    <details className="group rounded-2xl bg-white shadow-sm ring-1 ring-loo-100">
+    <details className="group rounded-3xl bg-white shadow-lg shadow-loo-800/10 ring-1 ring-loo-100">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 py-3 text-lg font-bold">
         <span>
           <span aria-hidden="true">ℹ️ </span>How we calculate risk

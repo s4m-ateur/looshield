@@ -1,12 +1,32 @@
 export default function Header() {
   return (
-    <header className="bg-gradient-to-r from-loo-700 via-loo-600 to-loo-500 text-white">
-      <div className="mx-auto max-w-2xl px-4 py-5">
-        <h1 className="text-3xl font-extrabold tracking-tight">
-          <span aria-hidden="true">🛡️ </span>LooShield
+    <header className="relative overflow-hidden bg-gradient-to-br from-loo-700 via-red-700 to-red-900 text-white">
+      {/* Decorative sun and heat waves */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 200 200"
+        className="pointer-events-none absolute -right-12 -top-14 h-56 w-56 text-yellow-200/40 motion-safe:animate-[spin_60s_linear_infinite]"
+      >
+        <circle cx="100" cy="100" r="42" fill="currentColor" />
+        {Array.from({ length: 12 }, (_, i) => (
+          <rect key={i} x="96" y="18" width="8" height="30" rx="4" fill="currentColor" transform={`rotate(${i * 30} 100 100)`} />
+        ))}
+      </svg>
+      <svg aria-hidden="true" viewBox="0 0 400 40" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-6 w-full text-sand">
+        <path d="M0 40 V22 Q50 6 100 22 T200 22 T300 22 T400 22 V40 Z" fill="currentColor" />
+      </svg>
+
+      <div className="relative mx-auto max-w-2xl px-4 pb-10 pt-6">
+        <p className="inline-flex items-center gap-1 rounded-full bg-black/25 px-3 py-1 text-sm font-bold tracking-wide">
+          <span aria-hidden="true">☀️</span> Heat safety for outdoor workers
+        </p>
+        <h1 className="mt-3 flex items-center gap-2 text-4xl font-black tracking-tight drop-shadow-sm sm:text-5xl">
+          <span aria-hidden="true">🛡️</span>LooShield
         </h1>
-        <p className="mt-1 text-lg font-medium leading-snug text-loo-50">
-          Know when it&apos;s safe to work in the heat.
+        <p className="mt-2 max-w-md text-xl font-bold leading-snug drop-shadow-sm sm:text-2xl">
+          Weather apps say it&apos;s 44°C.
+          <br />
+          We tell you <span className="underline decoration-yellow-300 decoration-4 underline-offset-4">when it&apos;s safe to work</span>.
         </p>
       </div>
     </header>

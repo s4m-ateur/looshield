@@ -10,17 +10,19 @@ type Props = {
   hours: HourRisk<HourPoint>[];
   labelFor: (date: string) => string;
   title: string;
+  /** Time of the current hour (live mode) to mark as "Now". */
+  nowTime?: string;
 };
 
 // Bar height scales with feels-like temperature between these bounds.
 const MIN_C = 10;
 const MAX_C = 50;
 const MIN_PX = 28;
-const MAX_PX = 112;
+const MAX_PX = 120;
 const barHeight = (c: number) =>
   Math.round(MIN_PX + ((Math.min(MAX_C, Math.max(MIN_C, c)) - MIN_C) / (MAX_C - MIN_C)) * (MAX_PX - MIN_PX));
 
-export default function RiskTimeline({ hours, labelFor, title }: Props) {
+export default function RiskTimeline({ hours, labelFor, title, nowTime }: Props) {
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const selected = hours.find((h) => h.time === selectedTime) ?? hours[0];
 
@@ -36,97 +38,95 @@ export default function RiskTimeline({ hours, labelFor, title }: Props) {
   const s = RISK_STYLE[selected.level];
 
   return (
-    <section aria-labelledby="timeline-heading" className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-loo-100">
-      <h2 id="timeline-heading" className="text-lg font-bold">
-        <span aria-hidden="true">📊 </span>
+    <section aria-labelledby="timeline-heading" className="card">
+      <h2 id="timeline-heading" className="flex items-center gap-2 text-xl font-extrabold">
+        <span aria-hidden="true">📊</span>
         {title}
       </h2>
 
-      {/* Legend */}
-      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm font-semibold" aria-label="Risk levels">
+      {/* Legend chips */}
+      <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Risk levels">
         {RISK_LEVELS.map((l) => (
-          <li key={l} className="flex items-center gap-1">
-            <span className={`inline-block h-4 w-4 rounded ${RISK_STYLE[l].bg}`} aria-hidden="true" />
+          <li key={l} className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-extrabold ${RISK_STYLE[l].bg} ${RISK_STYLE[l].text}`}>
             <span aria-hidden="true">{RISK_STYLE[l].icon}</span>
             {RISK_STYLE[l].label}
           </li>
         ))}
       </ul>
 
-      {/* Whole-period overview: one thin cell per hour. */}
-      <div className="mt-3" aria-hidden="true">
-        <div className="flex h-7 overflow-hidden rounded-md ring-1 ring-stone-300">
-          {hours.map((h) => (
-            <div
-              key={h.time}
-              className={`flex-1 ${RISK_STYLE[h.level].bg} ${h.hour === 0 && h !== hours[0] ? "border-l-2 border-white" : ""} ${
-                h.time === selected.time ? "outline-2 -outline-offset-2 outline-loo-500" : ""
-              }`}
-            />
+      {/* Whole-period overview: one cell per hour, day separators, "now" marker. */}
+      <div className="mt-4" aria-hidden="true">
+        <div className="flex h-10 gap-0.5 overflow-hidden rounded-xl bg-stone-300 p-0.5 shadow-inner">
+          {groups.map((g, gi) => (
+            <div key={g.date} className={`flex ${gi > 0 ? "ml-1" : ""}`} style={{ flexGrow: g.hours.length, flexBasis: 0 }}>
+              {g.hours.map((h, i) => (
+                <div
+                  key={h.time}
+                  className={`relative flex-1 ${RISK_STYLE[h.level].bg} ${i === 0 ? "rounded-l-lg" : ""} ${
+                    i === g.hours.length - 1 ? "rounded-r-lg" : ""
+                  }`}
+                >
+                  {h.time === selected.time && <span className="absolute inset-0 rounded-sm ring-2 ring-inset ring-loo-500" />}
+                </div>
+              ))}
+            </div>
           ))}
         </div>
-        <div className="mt-1 flex text-xs font-semibold text-stone-600">
+        <div className="mt-1 flex gap-1 text-xs font-bold text-stone-800">
           {groups.map((g) => (
-            <div key={g.date} style={{ flexGrow: g.hours.length }} className="min-w-0 truncate">
-              {g.hours.length >= 4 ? labelFor(g.date) : ""}
+            <div key={g.date} style={{ flexGrow: g.hours.length, flexBasis: 0 }} className="min-w-0 truncate">
+              {g.hours.length >= 5 ? labelFor(g.date) : ""}
             </div>
           ))}
         </div>
       </div>
 
       {/* Selected hour detail */}
-      <div className={`mt-3 rounded-xl p-3 ring-2 ${s.soft} ${s.ring}`} aria-live="polite">
-        <p className="text-base font-semibold">
-          {labelFor(selected.date)}, {formatHour(selected.hour)}
-        </p>
-        <p className="text-2xl font-extrabold">
-          <span aria-hidden="true">{s.icon} </span>
+      <div className={`mt-4 rounded-2xl p-4 ring-2 ${s.soft} ${s.ring}`} aria-live="polite">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-base font-bold">
+            {labelFor(selected.date)}, {formatHour(selected.hour)}
+            {selected.time === nowTime && (
+              <span className="ml-2 rounded-full bg-ink px-2 py-0.5 text-xs font-extrabold uppercase text-white">Now</span>
+            )}
+          </p>
+        </div>
+        <p className="mt-1 flex items-center gap-2 text-3xl font-black">
+          <span aria-hidden="true">{s.icon}</span>
           {s.label}
         </p>
-        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-base">
-          <div>
-            <dt className="inline">Temperature: </dt>
-            <dd className="inline font-bold">{Math.round(selected.adjTemp)}°C</dd>
-          </div>
-          <div>
-            <dt className="inline">Feels like: </dt>
-            <dd className="inline font-bold">{Math.round(selected.adjFeelsLike)}°C</dd>
-          </div>
-          <div>
-            <dt className="inline">Humidity: </dt>
-            <dd className="inline font-bold">{Math.round(selected.humidity)}%</dd>
-          </div>
-          <div>
-            <dt className="inline">Wet-bulb: </dt>
-            <dd className="inline font-bold">{selected.wetBulb.toFixed(1)}°C</dd>
-          </div>
-          {selected.uv !== null && (
-            <div>
-              <dt className="inline">UV index: </dt>
-              <dd className="inline font-bold">{Math.round(selected.uv)}</dd>
-            </div>
-          )}
-          {selected.wind !== null && (
-            <div>
-              <dt className="inline">Wind: </dt>
-              <dd className="inline font-bold">{Math.round(selected.wind)} km/h</dd>
-            </div>
-          )}
+        <dl className="mt-3 grid grid-cols-2 gap-2 text-base">
+          <Stat label="Temperature" value={`${Math.round(selected.adjTemp)}°C`} />
+          <Stat label="Feels like" value={`${Math.round(selected.adjFeelsLike)}°C`} />
+          <Stat label="Humidity" value={`${Math.round(selected.humidity)}%`} />
+          <Stat label="Wet-bulb" value={`${selected.wetBulb.toFixed(1)}°C`} />
+          {selected.uv !== null && <Stat label="UV index" value={String(Math.round(selected.uv))} />}
+          {selected.wind !== null && <Stat label="Wind" value={`${Math.round(selected.wind)} km/h`} />}
         </dl>
-        <p className="mt-2 text-base">{s.advice}</p>
+        <p className="mt-3 text-base font-semibold">{s.advice}</p>
       </div>
 
       {/* Hour-by-hour bars: scroll sideways inside this box; tap a bar for details. */}
-      <p className="mt-3 text-sm text-stone-600">Tap an hour for details. Swipe to see more →</p>
-      <div className="scroll-strip -mx-4 mt-1 overflow-x-auto px-4 pb-2">
-        <div className="flex w-max gap-3">
-          {groups.map((g) => (
-            <div key={g.date} role="group" aria-label={labelFor(g.date)}>
-              <p className="sticky left-0 mb-1 w-max pr-2 text-sm font-bold text-loo-800">{labelFor(g.date)}</p>
+      <p className="mt-4 text-sm font-semibold text-stone-800">
+        Tap an hour for details · swipe for more <span aria-hidden="true">→</span>
+      </p>
+      <div className="scroll-strip -mx-5 mt-2 overflow-x-auto px-5 pb-3">
+        <div className="flex w-max">
+          {groups.map((g, gi) => (
+            <div
+              key={g.date}
+              role="group"
+              aria-label={labelFor(g.date)}
+              className={gi > 0 ? "ml-3 border-l-2 border-dashed border-loo-200 pl-3" : ""}
+            >
+              <p className="mb-2 w-max rounded-full bg-loo-100 px-3 py-0.5 text-sm font-extrabold text-loo-800">
+                {labelFor(g.date)}
+              </p>
               <div className="flex items-end gap-1">
                 {g.hours.map((h) => {
                   const st = RISK_STYLE[h.level];
                   const active = h.time === selected.time;
+                  const isNow = h.time === nowTime;
                   return (
                     <button
                       key={h.time}
@@ -136,23 +136,30 @@ export default function RiskTimeline({ hours, labelFor, title }: Props) {
                       title={`${formatHour(h.hour)} · ${st.label} · ${Math.round(h.adjTemp)}°C, feels like ${Math.round(
                         h.adjFeelsLike,
                       )}°C, humidity ${Math.round(h.humidity)}%`}
-                      aria-label={`${labelFor(h.date)} ${formatHour(h.hour)}: ${st.label}, feels like ${Math.round(
+                      aria-label={`${labelFor(h.date)} ${formatHour(h.hour)}${isNow ? " (now)" : ""}: ${st.label}, feels like ${Math.round(
                         h.adjFeelsLike,
                       )}°C`}
-                      className={`flex w-11 flex-col items-center rounded-lg pt-1 pb-1 ${
+                      className={`relative flex w-11 flex-col items-center rounded-xl pb-1 pt-1 transition-colors ${
                         active ? "bg-loo-100 ring-2 ring-loo-700" : "hover:bg-loo-50"
                       }`}
                     >
+                      <span
+                        className={`mb-0.5 rounded px-1 text-[10px] font-black uppercase leading-4 ${
+                          isNow ? "bg-ink text-white" : "invisible"
+                        }`}
+                      >
+                        Now
+                      </span>
                       <span aria-hidden="true" className="text-base leading-none">
                         {st.icon}
                       </span>
-                      <span className="mt-0.5 text-xs font-bold">{Math.round(h.adjFeelsLike)}°</span>
+                      <span className="mt-0.5 text-xs font-extrabold text-ink">{Math.round(h.adjFeelsLike)}°</span>
                       <span
                         aria-hidden="true"
-                        className={`mt-1 w-8 rounded-t ${st.bg}`}
+                        className={`mt-1 w-8 rounded-t-lg shadow-sm ${st.bg}`}
                         style={{ height: barHeight(h.adjFeelsLike) }}
                       />
-                      <span className="mt-1 text-[11px] font-semibold leading-tight text-stone-700">
+                      <span className="mt-1 text-[11px] font-bold leading-tight text-stone-800">
                         {formatHour(h.hour).replace(" ", " ")}
                       </span>
                     </button>
@@ -164,5 +171,14 @@ export default function RiskTimeline({ hours, labelFor, title }: Props) {
         </div>
       </div>
     </section>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-white/70 px-3 py-1.5">
+      <dt className="text-xs font-bold uppercase tracking-wide opacity-80">{label}</dt>
+      <dd className="text-lg font-extrabold">{value}</dd>
+    </div>
   );
 }

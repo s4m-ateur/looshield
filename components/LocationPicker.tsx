@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import StepHeading from "@/components/StepHeading";
 import { DEFAULT_CITIES, placeLabel, searchCities, type Place } from "@/lib/weather";
 
 type Props = {
@@ -86,18 +87,19 @@ export default function LocationPicker({ selected, onSelect }: Props) {
   }
 
   return (
-    <section aria-labelledby="loc-heading" className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-loo-100">
-      <h2 id="loc-heading" className="text-lg font-bold">
-        <span aria-hidden="true">📍 </span>1. Where are you working?
-      </h2>
+    <section aria-labelledby="loc-heading" className="card">
+      <StepHeading step={1} id="loc-heading">
+        Where are you working?
+      </StepHeading>
 
       {selected && (
-        <p className="mt-2 rounded-lg bg-loo-50 px-3 py-2 text-base font-semibold text-loo-800">
-          Selected: {placeLabel(selected)}
+        <p className="mt-3 flex items-center gap-2 rounded-xl bg-loo-50 px-3 py-2 text-base font-bold text-loo-800 ring-1 ring-loo-200">
+          <span aria-hidden="true">📍</span>
+          {placeLabel(selected)}
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Popular cities">
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Popular cities">
         {DEFAULT_CITIES.map((c) => {
           const active = selected?.id === c.id;
           return (
@@ -106,8 +108,10 @@ export default function LocationPicker({ selected, onSelect }: Props) {
               type="button"
               onClick={() => choose(c)}
               aria-pressed={active}
-              className={`min-h-11 rounded-full px-4 text-base font-semibold ring-2 transition-colors ${
-                active ? "bg-loo-700 text-white ring-loo-700" : "bg-white text-ink ring-loo-200 hover:bg-loo-50"
+              className={`min-h-11 rounded-full px-4 text-base font-bold ring-2 transition-all motion-safe:active:scale-95 ${
+                active
+                  ? "bg-gradient-to-r from-loo-700 to-red-700 text-white shadow-md ring-transparent"
+                  : "bg-white text-ink ring-loo-200 hover:bg-loo-50 hover:ring-loo-500"
               }`}
             >
               {c.name}
