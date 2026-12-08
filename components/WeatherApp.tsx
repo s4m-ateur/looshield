@@ -12,6 +12,8 @@ import { assessHours, safeWindows, summariseDay } from "@/lib/heat";
 import { DEFAULT_JOB, jobById, type JobId } from "@/lib/jobs";
 import { dayLabel, formatDate, formatHour, formatRange } from "@/lib/format";
 import StepHeading from "@/components/StepHeading";
+import WhyLooShield from "@/components/WhyLooShield";
+import { RISK_STYLE } from "@/components/riskStyles";
 import {
   getArchive,
   getForecast,
@@ -197,6 +199,13 @@ export default function WeatherApp() {
       >
         {mode === "replay" && <ReplayBanner label={REPLAY_HEATWAVE.label} onExit={exitReplay} />}
 
+        {/* Screen-reader announcement when results arrive. */}
+        <p className="sr-only" aria-live="polite">
+          {status === "ready" && shownPlace && view
+            ? `Heat risk ready for ${placeLabel(shownPlace)}, ${job.label}. ${view.focusLabel}: ${RISK_STYLE[view.focus.level].label}. ${view.nextSafe.text}.`
+            : ""}
+        </p>
+
         <div className={mode === "replay" ? "pt-1" : "pt-2"}>
           <StepHeading step={3} id="day-heading" dark={mode === "replay"}>
             Your day
@@ -263,6 +272,7 @@ export default function WeatherApp() {
         )}
       </div>
 
+      <WhyLooShield />
       <RiskInfo />
     </div>
   );

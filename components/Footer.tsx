@@ -9,13 +9,13 @@ export default function Footer() {
               href="tel:112"
               className="flex min-h-14 items-center justify-center rounded-lg bg-red-700 px-3 text-lg font-bold text-white"
             >
-              📞 112 Emergency
+              <span aria-hidden="true">📞&nbsp;</span>112 Emergency
             </a>
             <a
               href="tel:108"
               className="flex min-h-14 items-center justify-center rounded-lg bg-red-700 px-3 text-lg font-bold text-white"
             >
-              🚑 108 Ambulance
+              <span aria-hidden="true">🚑&nbsp;</span>108 Ambulance
             </a>
           </div>
         </div>

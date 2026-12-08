@@ -16,6 +16,12 @@ Heatwaves in India are getting longer, hotter and more humid every year. The peo
 
 Weather apps show a temperature. They don't give **job-specific, local-language guidance** on when to work, when to rest and which warning signs to watch for.
 
+### Why it will grow over the next 5 years
+
+- Heatwaves are arriving earlier, lasting longer and getting more humid as the climate warms. Humid heat (high wet-bulb temperature) is the kind the body cannot cool down from.
+- India's outdoor workforce is huge and growing, especially gig delivery work, so more people are exposed for longer every summer.
+- Heat-action plans exist in many cities, but the guidance rarely reaches individual workers, in their language, for their job, hour by hour. LooShield is built to close that last-mile gap.
+
 ## Who it helps
 
 - **Workers:** gig delivery riders, construction workers, farmers and farm labourers, street vendors, guards and traffic police.
@@ -50,7 +56,7 @@ _Coming soon._
 
 ## Run locally
 
-Requirements: Node.js 20+ and npm.
+Requirements: Node.js 22.6+ (24 recommended) and npm.
 
 ```powershell
 git clone https://github.com/s4m-ateur/looshield.git
@@ -62,6 +68,24 @@ npm run dev
 ```
 
 Then open http://localhost:3000.
+
+Useful scripts:
+
+| Command | What it does |
+|---|---|
+| `npm test` | Runs all unit tests (Node's built-in test runner, no extra packages) |
+| `npm run test:heat` | Runs only the heat-risk logic tests |
+| `npm run lint` | ESLint (Next.js core-web-vitals + TypeScript rules) |
+| `npm run typecheck` | TypeScript strict type check |
+| `npm run check` | All of the above plus a production build |
+
+## Quality, testing and security
+
+- **Tests:** `tests/heat.test.ts` checks the wet-bulb formula against Stull's published example, every risk threshold, the heavy-work rule, the +°C offset and safe-window edge cases. `tests/weather.test.ts` mocks `fetch` to test Open-Meteo parsing (including missing `uv_index`), API and network errors, input validation, caching and cancellation. `tests/format.test.ts` covers time and date labels.
+- **CI:** GitHub Actions runs lint, type check, tests, build and `npm audit` on every push.
+- **Security:** no API keys in the browser (the AI call will be server-side only), `.env*` files are git-ignored, strict security headers (Content-Security-Policy that only allows this site and the Open-Meteo APIs, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy and a Permissions-Policy that only allows geolocation). All user input and every API response is validated before use.
+- **Efficiency:** the page is statically prerendered; there are no chart or UI libraries. Search is debounced, stale requests are cancelled, requests time out after 12 s, and forecast, search and archive replies are cached in memory. Changing the job re-scores the data without refetching.
+- **Accessibility:** mobile-first at 375 px, high-contrast colours for bright sunlight, tap targets of 44 px or more, a skip link, labelled controls, live announcements for results and errors, visible focus rings, reduced-motion support, and every risk colour also has an icon and a word.
 
 ## How risk is calculated
 

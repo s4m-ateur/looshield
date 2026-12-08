@@ -20,15 +20,14 @@ export default function JobPicker({ selected, onSelect }: Props) {
       <StepHeading step={2} id="job-heading">
         What work do you do?
       </StepHeading>
-      <div className="mt-4 grid grid-cols-2 gap-3" role="radiogroup" aria-labelledby="job-heading">
+      <div className="mt-4 grid grid-cols-2 gap-3" role="group" aria-labelledby="job-heading">
         {JOBS.map((job) => {
           const active = job.id === selected;
           return (
             <button
               key={job.id}
               type="button"
-              role="radio"
-              aria-checked={active}
+              aria-pressed={active}
               onClick={() => onSelect(job.id)}
               className={`relative flex min-h-28 flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-center ring-2 transition-all motion-safe:active:scale-95 ${
                 active
