@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import StepHeading from "@/components/StepHeading";
+import { useLang } from "@/components/LangProvider";
+import type { Strings } from "@/lib/i18n";
 import { DEFAULT_CITIES, MAX_QUERY_LENGTH, placeLabel, searchCities, type Place } from "@/lib/weather";
 
 type Props = {
@@ -9,11 +11,20 @@ type Props = {
   onSelect: (place: Place) => void;
 };
 
+type ErrorKey = "searchFailed" | "geoUnsupported" | "geoDenied" | "geoFailed";
+
+/** Display name for a place in the current language. */
+export function placeName(p: Place, t: Strings): string {
+  if (p.id === "my-location") return t.location.myLocation;
+  return t.cityName[p.id] ?? placeLabel(p);
+}
+
 export default function LocationPicker({ selected, onSelect }: Props) {
+  const { t } = useLang();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Place[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorKey | null>(null);
   const [locating, setLocating] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -31,10 +42,10 @@ export default function LocationPicker({ selected, onSelect }: Props) {
     try {
       const found = await searchCities(q, controller.signal);
       if (!controller.signal.aborted) setResults(found);
-    } catch (err) {
+    } catch {
       if (controller.signal.aborted) return;
       setResults(null);
-      setError(err instanceof Error ? err.message : "Search failed. Please try again.");
+      setError("searchFailed");
     } finally {
       if (!controller.signal.aborted) setSearching(false);
     }
@@ -59,7 +70,7 @@ export default function LocationPicker({ selected, onSelect }: Props) {
 
   function useMyLocation() {
     if (!("geolocation" in navigator)) {
-      setError("This browser can't share your location. Please search for your city instead.");
+      setError("geoUnsupported");
       return;
     }
     setLocating(true);
@@ -76,11 +87,7 @@ export default function LocationPicker({ selected, onSelect }: Props) {
       },
       (err) => {
         setLocating(false);
-        setError(
-          err.code === err.PERMISSION_DENIED
-            ? "Location permission was denied. Please search for your city instead."
-            : "Couldn't get your location. Please search for your city instead.",
-        );
+        setError(err.code === err.PERMISSION_DENIED ? "geoDenied" : "geoFailed");
       },
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 10 * 60_000 },
     );
@@ -89,17 +96,17 @@ export default function LocationPicker({ selected, onSelect }: Props) {
   return (
     <section aria-labelledby="loc-heading" className="card">
       <StepHeading step={1} id="loc-heading">
-        Where are you working?
+        {t.location.heading}
       </StepHeading>
 
       {selected && (
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-loo-50 px-3 py-2 text-base font-bold text-loo-800 ring-1 ring-loo-200">
           <span aria-hidden="true">📍</span>
-          {placeLabel(selected)}
+          {placeName(selected, t)}
         </p>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Popular cities">
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={t.location.popular}>
         {DEFAULT_CITIES.map((c) => {
           const active = selected?.id === c.id;
           return (
@@ -114,7 +121,7 @@ export default function LocationPicker({ selected, onSelect }: Props) {
                   : "bg-white text-ink ring-loo-200 hover:bg-loo-50 hover:ring-loo-500"
               }`}
             >
-              {c.name}
+              {t.cityName[c.id] ?? c.name}
             </button>
           );
         })}
@@ -129,7 +136,7 @@ export default function LocationPicker({ selected, onSelect }: Props) {
         }}
       >
         <label htmlFor="city-search" className="sr-only">
-          Search for a city
+          {t.location.searchLabel}
         </label>
         <input
           id="city-search"
@@ -137,7 +144,7 @@ export default function LocationPicker({ selected, onSelect }: Props) {
           inputMode="search"
           autoComplete="off"
           maxLength={MAX_QUERY_LENGTH}
-          placeholder="Search another city…"
+          placeholder={t.location.placeholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="min-h-12 min-w-0 flex-1 rounded-lg border-2 border-stone-500 bg-white px-3 text-lg placeholder:text-stone-500 focus:border-loo-600 focus:outline-none"
@@ -146,7 +153,7 @@ export default function LocationPicker({ selected, onSelect }: Props) {
           type="submit"
           className="min-h-12 shrink-0 rounded-lg bg-loo-700 px-4 text-base font-bold text-white hover:bg-loo-800"
         >
-          Search
+          {t.location.search}
         </button>
       </form>
 
@@ -157,18 +164,18 @@ export default function LocationPicker({ selected, onSelect }: Props) {
         className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border-2 border-loo-600 bg-white px-4 text-base font-bold text-loo-800 hover:bg-loo-50 disabled:opacity-60"
       >
         <span aria-hidden="true">🎯</span>
-        {locating ? "Finding your location…" : "Use my location"}
+        {locating ? t.location.finding : t.location.useMine}
       </button>
 
       <div aria-live="polite">
-        {searching && <p className="mt-3 text-base text-stone-800">Searching…</p>}
+        {searching && <p className="mt-3 text-base text-stone-800">{t.location.searching}</p>}
         {error && (
           <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-base font-medium text-red-800 ring-1 ring-red-200">
-            {error}
+            {t.location[error]}
           </p>
         )}
         {results && !searching && results.length === 0 && (
-          <p className="mt-3 text-base text-stone-700">No places found for “{query.trim()}”. Check the spelling and try again.</p>
+          <p className="mt-3 text-base text-stone-700">{t.location.noResults(query.trim())}</p>
         )}
       </div>
 

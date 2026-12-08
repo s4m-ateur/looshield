@@ -1,6 +1,7 @@
 "use client";
 
 import StepHeading from "@/components/StepHeading";
+import { useLang } from "@/components/LangProvider";
 import { JOBS, type JobId } from "@/lib/jobs";
 
 type Props = {
@@ -15,10 +16,11 @@ const WORKLOAD_BADGE = {
 } as const;
 
 export default function JobPicker({ selected, onSelect }: Props) {
+  const { t } = useLang();
   return (
     <section aria-labelledby="job-heading" className="card">
       <StepHeading step={2} id="job-heading">
-        What work do you do?
+        {t.jobs.heading}
       </StepHeading>
       <div className="mt-4 grid grid-cols-2 gap-3" role="group" aria-labelledby="job-heading">
         {JOBS.map((job) => {
@@ -43,9 +45,9 @@ export default function JobPicker({ selected, onSelect }: Props) {
               <span aria-hidden="true" className="text-4xl leading-none">
                 {job.icon}
               </span>
-              <span className="text-base font-extrabold leading-tight">{job.label}</span>
+              <span className="text-base font-extrabold leading-tight">{t.jobs.label[job.id]}</span>
               <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${active ? "bg-white/20 text-white" : WORKLOAD_BADGE[job.workload]}`}>
-                {job.workloadLabel}
+                {t.jobs.workload[job.workload]}
               </span>
             </button>
           );

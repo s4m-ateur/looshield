@@ -15,12 +15,12 @@ import { DEFAULT_JOB, jobById, type JobId } from "@/lib/jobs";
 import { dayLabel, formatDate, formatHour, formatRange } from "@/lib/format";
 import StepHeading from "@/components/StepHeading";
 import WhyLooShield from "@/components/WhyLooShield";
-import { RISK_STYLE } from "@/components/riskStyles";
+import { useLang } from "@/components/LangProvider";
+import { placeName } from "@/components/LocationPicker";
 import {
   getArchive,
   getForecast,
   localHourNow,
-  placeLabel,
   REPLAY_HEATWAVE,
   upcomingHours,
   type Place,
@@ -31,6 +31,7 @@ type Status = "idle" | "loading" | "ready" | "error";
 type Mode = "live" | "replay";
 
 export default function WeatherApp() {
+  const { lang, t } = useLang();
   const [place, setPlace] = useState<Place | null>(null);
   const [jobId, setJobId] = useState<JobId>(DEFAULT_JOB);
   const [mode, setMode] = useState<Mode>("live");
@@ -114,7 +115,7 @@ export default function WeatherApp() {
     // "At a glance" covers the first day that still has working hours left (today, or tomorrow late at night).
     const glanceDay = days.find((d) => d.coveredWorkHours > 0) ?? days[0];
     const summary = summariseDay(risks.filter((h) => h.date === glanceDay.date));
-    const labelFor = (date: string) => dayLabel(date, today);
+    const labelFor = (date: string) => dayLabel(date, today, lang);
 
     // Big status block: the current hour (live) or the hottest hour of the first day (replay).
     const glanceHours = risks.filter((h) => h.date === glanceDay.date);
@@ -122,11 +123,11 @@ export default function WeatherApp() {
       ? glanceHours.reduce((a, b) => (b.adjFeelsLike > a.adjFeelsLike ? b : a), glanceHours[0] ?? risks[0])
       : risks[0];
     const focusLabel = replay
-      ? `Hottest hour · ${formatDate(focus.date)}, ${formatHour(focus.hour)}`
-      : `Right now · ${formatHour(focus.hour)}`;
+      ? t.summary.hottest(formatDate(focus.date, false, lang), formatHour(focus.hour, lang))
+      : t.summary.rightNow(formatHour(focus.hour, lang));
 
     // Next safe window at or after the focus hour.
-    let nextSafe = { text: "No safe 2-hour window in this period", found: false };
+    let nextSafe = { text: t.summary.noSafe, found: false };
     for (const d of days) {
       if (d.date < focus.date) continue;
       const w = d.windows.find((win) => d.date > focus.date || win.endHour > focus.hour);
@@ -134,8 +135,8 @@ export default function WeatherApp() {
         const inside = d.date === focus.date && w.startHour <= focus.hour;
         nextSafe = {
           text: inside
-            ? `Safe to work now, until ${formatHour(w.endHour)}`
-            : `Next safe time to work: ${labelFor(d.date)}, ${formatRange(w.startHour, w.endHour)}`,
+            ? t.summary.safeNow(formatHour(w.endHour, lang))
+            : t.summary.nextSafe(labelFor(d.date), formatRange(w.startHour, w.endHour, lang)),
           found: true,
         };
         break;
@@ -173,16 +174,19 @@ export default function WeatherApp() {
       focusLabel,
       nextSafe,
       nowTime: replay ? undefined : risks[0].time,
-      glanceTitle: replay
-        ? `${formatDate(glanceDay.date, true)} at a glance`
-        : `${labelFor(glanceDay.date)} at a glance`,
+      glanceTitle: t.summary.atAGlance(replay ? formatDate(glanceDay.date, true, lang) : labelFor(glanceDay.date)),
       timelineTitle: replay
-        ? `${formatDate(hours[0].date)} – ${formatDate(hours[hours.length - 1].date, true)}, hour by hour`
-        : "Next 48 hours, hour by hour",
+        ? t.timeline.replayTitle(
+            formatDate(hours[0].date, false, lang),
+            formatDate(hours[hours.length - 1].date, true, lang),
+          )
+        : t.timeline.next48,
     };
-  }, [data, job.workload]);
+  }, [data, job.workload, lang, t]);
 
   const shownPlace = mode === "replay" ? REPLAY_HEATWAVE.place : place;
+  const shownPlaceName = mode === "replay" ? t.replay.place : place ? placeName(place, t) : "";
+  const jobLabel = t.jobs.label[jobId];
 
   return (
     <div className="space-y-4">
@@ -195,9 +199,9 @@ export default function WeatherApp() {
           aria-hidden="true"
           className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-loo-500/40 blur-2xl motion-safe:animate-pulse"
         />
-        <p className="relative text-sm font-extrabold uppercase tracking-wider text-yellow-300">Real heatwave replay</p>
+        <p className="relative text-sm font-extrabold uppercase tracking-wider text-yellow-300">{t.replay.kicker}</p>
         <p className="relative mt-1 text-lg font-bold leading-snug">
-          It&apos;s winter, so today may look safe. See what LooShield shows on a real 45°C day.
+          {t.replay.text}
         </p>
         <button
           type="button"
@@ -205,10 +209,13 @@ export default function WeatherApp() {
           disabled={mode === "replay" && status !== "error"}
           className="relative mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-yellow-300 to-amber-400 px-4 text-xl font-black text-ink shadow-lg transition-transform hover:from-yellow-200 hover:to-amber-300 disabled:opacity-60 motion-safe:active:scale-95"
         >
-          <span aria-hidden="true">🔥</span> Replay May 2024 heatwave
+          <span aria-hidden="true">🔥</span> {t.replay.button}
         </button>
         <p className="relative mt-2 text-sm font-medium text-orange-100">
-          Real hourly data: Delhi, {formatDate(REPLAY_HEATWAVE.startDate)} – {formatDate(REPLAY_HEATWAVE.endDate, true)}.
+          {t.replay.note(
+            formatDate(REPLAY_HEATWAVE.startDate, false, lang),
+            formatDate(REPLAY_HEATWAVE.endDate, true, lang),
+          )}
         </p>
       </section>
 
@@ -218,46 +225,47 @@ export default function WeatherApp() {
           mode === "replay" ? "-mx-4 rounded-none bg-gradient-to-b from-zinc-900 via-red-950 to-zinc-900 px-4 pb-6 sm:mx-0 sm:rounded-3xl" : ""
         }`}
       >
-        {mode === "replay" && <ReplayBanner label={REPLAY_HEATWAVE.label} onExit={exitReplay} />}
+        {mode === "replay" && <ReplayBanner onExit={exitReplay} />}
 
         {/* Screen-reader announcement when results arrive. */}
         <p className="sr-only" aria-live="polite">
           {status === "ready" && shownPlace && view
-            ? `Heat risk ready for ${placeLabel(shownPlace)}, ${job.label}. ${view.focusLabel}: ${RISK_STYLE[view.focus.level].label}. ${view.nextSafe.text}.`
+            ? t.day.announce(shownPlaceName, jobLabel, view.focusLabel, t.risk.label[view.focus.level], view.nextSafe.text)
             : ""}
         </p>
 
         <div className={mode === "replay" ? "pt-1" : "pt-2"}>
           <StepHeading step={3} id="day-heading" dark={mode === "replay"}>
-            Your day
+            {t.day.heading}
           </StepHeading>
         </div>
 
         {status === "idle" && (
           <p className="card text-lg font-semibold text-stone-800">
-            <span aria-hidden="true">👆 </span>Pick a city above to see the heat risk for the next 48 hours.
+            <span aria-hidden="true">👆 </span>
+            {t.day.idle}
           </p>
         )}
 
-        {status === "loading" && <LoadingSkeleton />}
+        {status === "loading" && <LoadingSkeleton label={t.day.loading} />}
 
         {status === "error" && (
           <div role="alert" className="rounded-3xl bg-red-50 p-5 ring-2 ring-red-300">
-            <p className="text-lg font-bold text-red-900">Couldn&apos;t load the weather</p>
-            <p className="mt-1 text-base text-red-900">{error}</p>
+            <p className="text-lg font-bold text-red-900">{t.day.errorTitle}</p>
+            <p className="mt-1 text-base text-red-900">{lang === "en" && error ? error : t.day.errorBody}</p>
             <button
               type="button"
               onClick={() => void load(mode, place)}
               className="mt-3 min-h-12 rounded-lg bg-red-700 px-5 text-base font-bold text-white hover:bg-red-800"
             >
-              Try again
+              {t.day.tryAgain}
             </button>
           </div>
         )}
 
         {status === "ready" && !view && (
           <p role="alert" className="card text-lg text-stone-800">
-            The data for this place has no usable hours. Please try again later or pick another place.
+            {t.day.noData}
           </p>
         )}
 
@@ -270,11 +278,11 @@ export default function WeatherApp() {
             >
               <span className={`rounded-full px-3 py-1 ${mode === "replay" ? "bg-white/15" : "bg-white ring-1 ring-loo-200"}`}>
                 <span aria-hidden="true">📍 </span>
-                {placeLabel(shownPlace)}
+                {shownPlaceName}
               </span>
               <span className={`rounded-full px-3 py-1 ${mode === "replay" ? "bg-white/15" : "bg-white ring-1 ring-loo-200"}`}>
                 <span aria-hidden="true">{job.icon} </span>
-                {job.label}
+                {jobLabel}
               </span>
             </p>
             {view.summary && (
@@ -295,7 +303,7 @@ export default function WeatherApp() {
                   {
                     city: shownPlace.name,
                     jobId,
-                    lang: "en",
+                    lang,
                     replay: view.replay,
                     days: view.planDays,
                   } satisfies PlanRequest
@@ -312,10 +320,10 @@ export default function WeatherApp() {
   );
 }
 
-function LoadingSkeleton() {
+function LoadingSkeleton({ label }: { label: string }) {
   return (
     <div aria-busy="true" aria-live="polite" className="space-y-4">
-      <span className="sr-only">Loading the weather data…</span>
+      <span className="sr-only">{label}</span>
       <div className="card space-y-3">
         <div className="h-6 w-1/2 animate-pulse rounded bg-loo-100" />
         <div className="grid grid-cols-2 gap-3">

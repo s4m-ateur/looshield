@@ -1,5 +1,8 @@
+"use client";
+
 import { WORK_DAY_END_HOUR, WORK_DAY_START_HOUR, type DayWindows } from "@/lib/heat";
 import { formatRange } from "@/lib/format";
+import { useLang } from "@/components/LangProvider";
 
 type Props = {
   days: DayWindows[];
@@ -11,14 +14,17 @@ type Props = {
 const FULL_DAY = WORK_DAY_END_HOUR - WORK_DAY_START_HOUR;
 
 export default function SafeWindows({ days, labelFor, coverage }: Props) {
+  const { t, lang } = useLang();
+  const w = t.windows;
   const shown = days.filter((d) => d.coveredWorkHours > 0);
 
   return (
     <section aria-labelledby="windows-heading" className="card">
       <h2 id="windows-heading" className="flex items-center gap-2 text-xl font-extrabold">
-        <span aria-hidden="true">🕒</span>Best times to work
+        <span aria-hidden="true">🕒</span>
+        {w.heading}
       </h2>
-      <p className="mt-1 text-base text-stone-800">2+ hours in a row, 5 AM to 8 PM, at Safe or Caution.</p>
+      <p className="mt-1 text-base text-stone-800">{w.sub}</p>
 
       <ul className="mt-4 space-y-3">
         {shown.map((d) => {
@@ -37,30 +43,32 @@ export default function SafeWindows({ days, labelFor, coverage }: Props) {
                     none ? "bg-red-700 text-white" : "bg-green-800 text-white"
                   }`}
                 >
-                  {d.safeHours} safe h
+                  {w.safeH(d.safeHours)}
                 </span>
               </div>
               {none ? (
                 <p className="mt-2 text-lg font-bold text-red-900">
-                  <span aria-hidden="true">🚫 </span>No safe 2-hour block. Avoid heavy work; rest in shade often.
+                  <span aria-hidden="true">🚫 </span>
+                  {w.none}
                 </p>
               ) : (
-                <ul className="mt-2 flex flex-wrap gap-2" aria-label={`Safe windows, ${labelFor(d.date)}`}>
-                  {d.windows.map((w) => (
+                <ul className="mt-2 flex flex-wrap gap-2" aria-label={w.aria(labelFor(d.date))}>
+                  {d.windows.map((win) => (
                     <li
-                      key={w.startHour}
+                      key={win.startHour}
                       className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-risk-safe px-3 text-lg font-extrabold text-white shadow-sm"
                     >
                       <span aria-hidden="true">✓</span>
-                      {formatRange(w.startHour, w.endHour)}
+                      {formatRange(win.startHour, win.endHour, lang)}
                     </li>
                   ))}
                 </ul>
               )}
               {partial && (
                 <p className="mt-2 text-sm font-medium text-stone-700">
-                  Only {formatRange(Math.max(cov.first, WORK_DAY_START_HOUR), Math.min(cov.last + 1, WORK_DAY_END_HOUR))} is in
-                  the data for this day.
+                  {w.partial(
+                    formatRange(Math.max(cov.first, WORK_DAY_START_HOUR), Math.min(cov.last + 1, WORK_DAY_END_HOUR), lang),
+                  )}
                 </p>
               )}
             </li>

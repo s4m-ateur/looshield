@@ -5,6 +5,7 @@ import { RISK_LEVELS, type HourRisk } from "@/lib/heat";
 import type { HourPoint } from "@/lib/weather";
 import { formatHour } from "@/lib/format";
 import { RISK_STYLE } from "@/components/riskStyles";
+import { useLang } from "@/components/LangProvider";
 
 type Props = {
   hours: HourRisk<HourPoint>[];
@@ -23,6 +24,8 @@ const barHeight = (c: number) =>
   Math.round(MIN_PX + ((Math.min(MAX_C, Math.max(MIN_C, c)) - MIN_C) / (MAX_C - MIN_C)) * (MAX_PX - MIN_PX));
 
 export default function RiskTimeline({ hours, labelFor, title, nowTime }: Props) {
+  const { t, lang } = useLang();
+  const tl = t.timeline;
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const selected = hours.find((h) => h.time === selectedTime) ?? hours[0];
 
@@ -45,11 +48,11 @@ export default function RiskTimeline({ hours, labelFor, title, nowTime }: Props)
       </h2>
 
       {/* Legend chips */}
-      <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Risk levels">
+      <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t.risk.levelsAria}>
         {RISK_LEVELS.map((l) => (
           <li key={l} className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-extrabold ${RISK_STYLE[l].bg} ${RISK_STYLE[l].text}`}>
             <span aria-hidden="true">{RISK_STYLE[l].icon}</span>
-            {RISK_STYLE[l].label}
+            {t.risk.label[l]}
           </li>
         ))}
       </ul>
@@ -85,30 +88,30 @@ export default function RiskTimeline({ hours, labelFor, title, nowTime }: Props)
       <div className={`mt-4 rounded-2xl p-4 ring-2 ${s.soft} ${s.ring}`} aria-live="polite">
         <div className="flex items-center justify-between gap-2">
           <p className="text-base font-bold">
-            {labelFor(selected.date)}, {formatHour(selected.hour)}
+            {labelFor(selected.date)}, {formatHour(selected.hour, lang)}
             {selected.time === nowTime && (
-              <span className="ml-2 rounded-full bg-ink px-2 py-0.5 text-xs font-extrabold uppercase text-white">Now</span>
+              <span className="ml-2 rounded-full bg-ink px-2 py-0.5 text-xs font-extrabold uppercase text-white">{tl.now}</span>
             )}
           </p>
         </div>
         <p className="mt-1 flex items-center gap-2 text-3xl font-black">
           <span aria-hidden="true">{s.icon}</span>
-          {s.label}
+          {t.risk.label[selected.level]}
         </p>
         <dl className="mt-3 grid grid-cols-2 gap-2 text-base">
-          <Stat label="Temperature" value={`${Math.round(selected.adjTemp)}°C`} />
-          <Stat label="Feels like" value={`${Math.round(selected.adjFeelsLike)}°C`} />
-          <Stat label="Humidity" value={`${Math.round(selected.humidity)}%`} />
-          <Stat label="Wet-bulb" value={`${selected.wetBulb.toFixed(1)}°C`} />
-          {selected.uv !== null && <Stat label="UV index" value={String(Math.round(selected.uv))} />}
-          {selected.wind !== null && <Stat label="Wind" value={`${Math.round(selected.wind)} km/h`} />}
+          <Stat label={tl.temperature} value={`${Math.round(selected.adjTemp)}°C`} />
+          <Stat label={tl.feelsLike} value={`${Math.round(selected.adjFeelsLike)}°C`} />
+          <Stat label={tl.humidity} value={`${Math.round(selected.humidity)}%`} />
+          <Stat label={tl.wetBulb} value={`${selected.wetBulb.toFixed(1)}°C`} />
+          {selected.uv !== null && <Stat label={tl.uv} value={String(Math.round(selected.uv))} />}
+          {selected.wind !== null && <Stat label={tl.wind} value={`${Math.round(selected.wind)} km/h`} />}
         </dl>
-        <p className="mt-3 text-base font-semibold">{s.advice}</p>
+        <p className="mt-3 text-base font-semibold">{t.risk.advice[selected.level]}</p>
       </div>
 
       {/* Hour-by-hour bars: scroll sideways inside this box; tap a bar for details. */}
       <p className="mt-4 text-sm font-semibold text-stone-800">
-        Tap an hour for details · swipe for more <span aria-hidden="true">→</span>
+        {tl.hint} <span aria-hidden="true">→</span>
       </p>
       <div className="scroll-strip -mx-5 mt-2 overflow-x-auto px-5 pb-3">
         <div className="flex w-max">
@@ -133,12 +136,10 @@ export default function RiskTimeline({ hours, labelFor, title, nowTime }: Props)
                       type="button"
                       onClick={() => setSelectedTime(h.time)}
                       aria-pressed={active}
-                      title={`${formatHour(h.hour)} · ${st.label} · ${Math.round(h.adjTemp)}°C, feels like ${Math.round(
+                      title={`${formatHour(h.hour, lang)} · ${t.risk.label[h.level]} · ${Math.round(h.adjTemp)}°C, ${tl.feelsLike} ${Math.round(
                         h.adjFeelsLike,
-                      )}°C, humidity ${Math.round(h.humidity)}%`}
-                      aria-label={`${labelFor(h.date)} ${formatHour(h.hour)}${isNow ? " (now)" : ""}: ${st.label}, feels like ${Math.round(
-                        h.adjFeelsLike,
-                      )}°C`}
+                      )}°C, ${tl.humidity} ${Math.round(h.humidity)}%`}
+                      aria-label={tl.barLabel(labelFor(h.date), formatHour(h.hour, lang), isNow, t.risk.label[h.level], Math.round(h.adjFeelsLike))}
                       className={`relative flex w-11 flex-col items-center rounded-xl pb-1 pt-1 transition-colors ${
                         active ? "bg-loo-100 ring-2 ring-loo-700" : "hover:bg-loo-50"
                       }`}
@@ -148,7 +149,7 @@ export default function RiskTimeline({ hours, labelFor, title, nowTime }: Props)
                           isNow ? "bg-ink text-white" : "invisible"
                         }`}
                       >
-                        Now
+                        {tl.now}
                       </span>
                       <span aria-hidden="true" className="text-base leading-none">
                         {st.icon}
@@ -160,7 +161,7 @@ export default function RiskTimeline({ hours, labelFor, title, nowTime }: Props)
                         style={{ height: barHeight(h.adjFeelsLike) }}
                       />
                       <span className="mt-1 text-[11px] font-bold leading-tight text-stone-800">
-                        {formatHour(h.hour).replace(" ", " ")}
+                        {lang === "hi" ? formatHour(h.hour, lang) : formatHour(h.hour).replace(" ", "\u00a0")}
                       </span>
                     </button>
                   );

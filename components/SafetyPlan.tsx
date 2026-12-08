@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { fallbackPlan } from "@/lib/fallbackPlan";
 import type { PlanRequest, PlanResponse } from "@/lib/plan";
+import { useLang } from "@/components/LangProvider";
+import ShareButton from "@/components/ShareButton";
 
 type Props = {
   request: PlanRequest;
@@ -30,6 +32,8 @@ async function loadPlan(req: PlanRequest, signal: AbortSignal): Promise<PlanResp
 }
 
 export default function SafetyPlan({ request }: Props) {
+  const { t } = useLang();
+  const p = t.plan;
   const key = JSON.stringify(request);
   const [result, setResult] = useState<{ key: string; value: PlanResponse } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -69,7 +73,8 @@ export default function SafetyPlan({ request }: Props) {
     <section aria-labelledby="plan-heading" aria-busy={!current} className="card">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="plan-heading" className="flex items-center gap-2 text-xl font-extrabold">
-          <span aria-hidden="true">📋</span>Your safety plan
+          <span aria-hidden="true">📋</span>
+          {p.heading}
         </h2>
         {current && (
           <span
@@ -77,14 +82,14 @@ export default function SafetyPlan({ request }: Props) {
               current.source === "ai" ? "bg-violet-100 text-violet-900" : "bg-stone-200 text-stone-900"
             }`}
           >
-            {current.source === "ai" ? "✨ Written by AI (Gemini)" : "📐 Standard plan (built-in rules)"}
+            {current.source === "ai" ? p.ai : p.rules}
           </span>
         )}
       </div>
 
       {!current ? (
         <div className="mt-4 space-y-3" aria-live="polite">
-          <span className="sr-only">Writing your safety plan…</span>
+          <span className="sr-only">{p.writing}</span>
           <div className="h-7 w-4/5 animate-pulse rounded bg-loo-100" />
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="h-4 animate-pulse rounded bg-loo-100" style={{ width: `${90 - i * 12}%` }} />
@@ -95,20 +100,22 @@ export default function SafetyPlan({ request }: Props) {
           <p className="mt-3 rounded-2xl bg-gradient-to-r from-loo-700 to-red-700 px-4 py-3 text-xl font-extrabold leading-snug text-white">
             {current.plan.headline}
           </p>
-          <PlanList icon="🕒" title="When to work" items={current.plan.workPlan} />
-          <PlanList icon="💧" title="Water, breaks and clothes" items={current.plan.waterAndBreaks} />
-          <PlanList icon="⚠️" title="Warning signs" items={current.plan.warningSigns} tone="warn" />
+          <PlanList icon="🕒" title={p.work} items={current.plan.workPlan} />
+          <PlanList icon="💧" title={p.water} items={current.plan.waterAndBreaks} />
+          <PlanList icon="⚠️" title={p.warning} items={current.plan.warningSigns} tone="warn" />
           <p className="mt-4 rounded-2xl bg-red-50 p-3 text-base font-bold text-red-950 ring-2 ring-red-200">
             <span aria-hidden="true">🚑 </span>
             {current.plan.emergency}
           </p>
+          <ShareButton text={current.plan.shareText} />
           {current.source === "fallback" && (
             <button
               type="button"
               onClick={retry}
               className="mt-3 min-h-11 rounded-lg border-2 border-violet-700 px-4 text-base font-bold text-violet-900 hover:bg-violet-50"
             >
-              <span aria-hidden="true">✨ </span>Try the AI plan again
+              <span aria-hidden="true">✨ </span>
+              {p.retry}
             </button>
           )}
         </div>

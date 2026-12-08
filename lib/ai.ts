@@ -117,6 +117,7 @@ export async function generateAiPlan(req: PlanRequest, timeoutMs: number): Promi
 
   const signal = AbortSignal.timeout(timeoutMs);
   const prompt = buildPrompt(req);
+  let overloadRetried = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     let text: string;
     try {
@@ -126,6 +127,13 @@ export async function generateAiPlan(req: PlanRequest, timeoutMs: number): Promi
       if (err instanceof AiUnavailableError && err.message === "http 404" && model !== DEFAULT_MODEL) {
         console.warn(`AI_MODEL "${model}" is not available; using ${DEFAULT_MODEL}`);
         model = DEFAULT_MODEL;
+        attempt--;
+        continue;
+      }
+      // Gemini briefly overloaded (503) or rate-limited (429): try once more within the same time budget.
+      if (err instanceof AiUnavailableError && (err.message === "http 503" || err.message === "http 429") && !overloadRetried) {
+        overloadRetried = true;
+        await new Promise((r) => setTimeout(r, 600));
         attempt--;
         continue;
       }
