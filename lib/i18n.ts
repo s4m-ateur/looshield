@@ -94,6 +94,9 @@ export type Strings = {
     copyFailed: string;
     shareReplay: string;
     shareEmergency: string;
+    readAloud: string;
+    stopReading: string;
+    noHindiVoice: string;
   };
   future: {
     heading: string;
@@ -243,6 +246,9 @@ const en: Strings = {
     copyFailed: "Could not copy. Please select the text and copy it.",
     shareReplay: "⏪ Replay of a real heatwave (Delhi, May 2024), not today's forecast.",
     shareEmergency: "Emergency: call 112, ambulance 108.",
+    readAloud: "Read aloud",
+    stopReading: "Stop",
+    noHindiVoice: "This phone has no Hindi voice installed, so the reading may sound unclear.",
   },
   future: {
     heading: "A hotter future",
@@ -413,6 +419,9 @@ const hi: Strings = {
     copyFailed: "कॉपी नहीं हुआ। टेक्स्ट चुनकर कॉपी करें।",
     shareReplay: "⏪ यह मई 2024 की असली लू (दिल्ली) का रीप्ले है, आज का मौसम नहीं।",
     shareEmergency: "आपात स्थिति में 112, एम्बुलेंस 108 पर कॉल करें।",
+    readAloud: "सुनें",
+    stopReading: "रोकें",
+    noHindiVoice: "इस फ़ोन में हिंदी आवाज़ नहीं है, इसलिए पढ़ना साफ़ न सुनाई दे।",
   },
   future: {
     heading: "आने वाला गर्म भविष्य",

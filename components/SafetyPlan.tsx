@@ -5,6 +5,7 @@ import { fallbackPlan } from "@/lib/fallbackPlan";
 import type { PlanRequest, PlanResponse } from "@/lib/plan";
 import { useLang } from "@/components/LangProvider";
 import ShareButton from "@/components/ShareButton";
+import ReadAloud from "@/components/ReadAloud";
 
 type Props = {
   request: PlanRequest;
@@ -100,6 +101,18 @@ export default function SafetyPlan({ request }: Props) {
           <p className="mt-3 rounded-2xl bg-gradient-to-r from-loo-700 to-red-700 px-4 py-3 text-xl font-extrabold leading-snug text-white">
             {current.plan.headline}
           </p>
+          <ReadAloud
+            parts={[
+              current.plan.headline,
+              p.work,
+              ...current.plan.workPlan,
+              p.water,
+              ...current.plan.waterAndBreaks,
+              p.warning,
+              ...current.plan.warningSigns,
+              current.plan.emergency,
+            ]}
+          />
           <PlanList icon="🕒" title={p.work} items={current.plan.workPlan} />
           <PlanList icon="💧" title={p.water} items={current.plan.waterAndBreaks} />
           <PlanList icon="⚠️" title={p.warning} items={current.plan.warningSigns} tone="warn" />
