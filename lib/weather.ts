@@ -75,7 +75,6 @@ export const REPLAY_HEATWAVE = {
   place: DEFAULT_CITIES[0], // Delhi
   startDate: "2024-05-26",
   endDate: "2024-05-28",
-  label: "Delhi, May 2024",
 } as const;
 
 // ---------- Small runtime checks ----------
