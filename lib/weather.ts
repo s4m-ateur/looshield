@@ -1,5 +1,7 @@
 // Open-Meteo fetchers: geocoding, live forecast and historical archive.
 // Free, no API key. Runs in the browser (Open-Meteo allows CORS).
+// Every response is shape-checked at runtime before use, and every input is validated.
+// Keep this file free of imports so the tests can run it directly under Node's type stripping.
 
 export type Place = {
   id: string;
@@ -50,6 +52,14 @@ const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive";
 const REQUEST_TIMEOUT_MS = 12_000;
 
+/** Longest search text we send to the geocoder. */
+export const MAX_QUERY_LENGTH = 80;
+
+/** How long a live forecast stays fresh in the in-memory cache. Archive data never changes. */
+const FORECAST_CACHE_MS = 10 * 60_000;
+const GEOCODE_CACHE_MS = 60 * 60_000;
+const CACHE_MAX_ENTRIES = 50;
+
 /** Popular hot cities, with Open-Meteo / GeoNames coordinates (no lookup needed). */
 export const DEFAULT_CITIES: Place[] = [
   { id: "1273294", name: "Delhi", admin1: "Delhi", country: "India", countryCode: "IN", latitude: 28.65195, longitude: 77.23149 },
@@ -68,144 +78,214 @@ export const REPLAY_HEATWAVE = {
   label: "Delhi, May 2024",
 } as const;
 
-type OpenMeteoError ={ error?: boolean; reason?: string };
+// ---------- Small runtime checks ----------
 
-async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  // Combine the caller's signal with a timeout (done by hand for older phone browsers).
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const optString = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v : undefined);
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const HOUR_TIME_RE = /^(\d{4}-\d{2}-\d{2})T(\d{2}):\d{2}$/;
+
+/** Throws unless lat/lon are real coordinates. */
+export function assertCoords(lat: number, lon: number): void {
+  if (!isFiniteNumber(lat) || !isFiniteNumber(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    throw new WeatherError("That location doesn't look valid. Please pick a city from the list.");
+  }
+}
+
+/** Clean up free-text search input: trim, collapse spaces, drop control characters, cap the length. */
+export function cleanQuery(query: string): string {
+  return query
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_QUERY_LENGTH);
+}
+
+// ---------- In-memory cache (per page load) ----------
+
+type CacheEntry = { at: number; value: Promise<unknown> };
+const cache = new Map<string, CacheEntry>();
+
+/**
+ * Return a cached promise for `key` if it is younger than `maxAgeMs`, otherwise run `load`.
+ * Failed loads are removed so a retry really retries.
+ */
+function cached<T>(key: string, maxAgeMs: number, load: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < maxAgeMs) return hit.value as Promise<T>;
+  const value = load();
+  cache.set(key, { at: Date.now(), value });
+  value.catch(() => {
+    if (cache.get(key)?.value === value) cache.delete(key);
+  });
+  if (cache.size > CACHE_MAX_ENTRIES) cache.delete(cache.keys().next().value as string);
+  return value;
+}
+
+/** Clear the cache (used by tests). */
+export function clearWeatherCache(): void {
+  cache.clear();
+}
+
+/** Await a shared (cached) promise but still let this caller stop waiting when its signal aborts. */
+function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new DOMException("Aborted", "AbortError"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (v) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(v);
+      },
+      (e: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(e);
+      },
+    );
+  });
+}
+
+// ---------- HTTP ----------
+
+/** GET a JSON URL with a timeout, turning network and API errors into friendly WeatherErrors. */
+async function getJson(url: string): Promise<unknown> {
   const controller = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, REQUEST_TIMEOUT_MS);
-  const onAbort = () => controller.abort();
-  signal?.addEventListener("abort", onAbort);
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let res: Response;
   try {
     res = await fetch(url, { signal: controller.signal });
-  } catch (err) {
-    if (signal?.aborted) throw err; // caller cancelled: let it bubble as-is
-    if (timedOut) {
-      throw new WeatherError("The weather service is taking too long. Please try again.");
-    }
-    throw new WeatherError("Couldn't reach the weather service. Check your internet connection and try again.");
+  } catch {
+    throw new WeatherError(
+      controller.signal.aborted
+        ? "The weather service is taking too long. Please try again."
+        : "Couldn't reach the weather service. Check your internet connection and try again.",
+    );
   } finally {
     clearTimeout(timer);
-    signal?.removeEventListener("abort", onAbort);
   }
   let body: unknown = null;
   try {
     body = await res.json();
   } catch {
-    // fall through to the status check below
+    // Not JSON: handled by the checks below.
   }
-  if (!res.ok || (body as OpenMeteoError | null)?.error) {
-    const reason = (body as OpenMeteoError | null)?.reason;
-    console.error("Open-Meteo request failed", res.status, reason, url);
+  if (!res.ok || (isRecord(body) && body.error === true)) {
+    const reason = isRecord(body) ? optString(body.reason) : undefined;
     throw new WeatherError(
-      reason ? `The weather service said: ${reason}` : `The weather service returned an error (${res.status}). Please try again.`,
+      reason
+        ? `The weather service said: ${reason.slice(0, 200)}`
+        : `The weather service returned an error (${res.status}). Please try again.`,
     );
   }
-  return body as T;
+  if (!isRecord(body)) throw new WeatherError("The weather service sent an unexpected reply. Please try again.");
+  return body;
 }
 
 // ---------- Geocoding ----------
 
-type GeocodingResponse = {
-  results?: {
-    id: number;
-    name: string;
-    latitude: number;
-    longitude: number;
-    country?: string;
-    country_code?: string;
-    admin1?: string;
-  }[];
-};
-
-export async function searchCities(query: string, signal?: AbortSignal): Promise<Place[]> {
-  const name = query.trim();
-  if (name.length < 2) return [];
-  const url = `${GEOCODING_URL}?name=${encodeURIComponent(name)}&count=8&language=en&format=json`;
-  const data = await getJson<GeocodingResponse>(url, signal);
-  const places = (data.results ?? []).map((r) => ({
-    id: String(r.id),
-    name: r.name,
-    admin1: r.admin1,
-    country: r.country,
-    countryCode: r.country_code,
-    latitude: r.latitude,
-    longitude: r.longitude,
-  }));
+/** Turn a raw geocoding reply into places, skipping any malformed entries. Indian matches first. */
+export function parseGeocoding(body: unknown): Place[] {
+  const results = isRecord(body) && Array.isArray(body.results) ? body.results : [];
+  const places: Place[] = [];
+  for (const r of results) {
+    if (!isRecord(r)) continue;
+    const name = optString(r.name);
+    const lat = r.latitude;
+    const lon = r.longitude;
+    if (!name || !isFiniteNumber(lat) || !isFiniteNumber(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+    places.push({
+      id: String(r.id ?? `${lat},${lon}`),
+      name,
+      admin1: optString(r.admin1),
+      country: optString(r.country),
+      countryCode: optString(r.country_code),
+      latitude: lat,
+      longitude: lon,
+    });
+  }
   // This app is for India: show Indian matches first, keep the API's order otherwise.
   return [...places.filter((p) => p.countryCode === "IN"), ...places.filter((p) => p.countryCode !== "IN")];
 }
 
+/** Search for places by name. Returns [] for queries shorter than 2 characters. */
+export async function searchCities(query: string, signal?: AbortSignal): Promise<Place[]> {
+  const name = cleanQuery(query);
+  if (name.length < 2) return [];
+  const url = `${GEOCODING_URL}?name=${encodeURIComponent(name)}&count=8&language=en&format=json`;
+  return withAbort(
+    cached(`geo:${name.toLowerCase()}`, GEOCODE_CACHE_MS, async () => parseGeocoding(await getJson(url))),
+    signal,
+  );
+}
+
+/** "Nagpur, Maharashtra, India" (skips the region when it repeats the name). */
 export function placeLabel(p: Place): string {
   return [p.name, p.admin1 && p.admin1 !== p.name ? p.admin1 : null, p.country].filter(Boolean).join(", ");
 }
 
 // ---------- Forecast & archive ----------
 
-type HourlyResponse = {
-  timezone?: string;
-  utc_offset_seconds?: number;
-  hourly?: {
-    time?: string[];
-    temperature_2m?: (number | null)[];
-    relative_humidity_2m?: (number | null)[];
-    apparent_temperature?: (number | null)[];
-    uv_index?: (number | null)[];
-    wind_speed_10m?: (number | null)[];
-  };
+const numAt = (arr: unknown, i: number): number | null => {
+  if (!Array.isArray(arr)) return null;
+  const v: unknown = arr[i];
+  return isFiniteNumber(v) ? v : null;
 };
-
-const num = (v: number | null | undefined): number | null =>
-  typeof v === "number" && Number.isFinite(v) ? v : null;
 
 /**
  * Turn Open-Meteo's column arrays into one object per hour.
  * Hours missing temperature, feels-like or humidity can't be scored, so they are dropped
  * (the safe-window logic treats the gap as a break). UV and wind are optional.
  */
-export function normaliseHourly(data: HourlyResponse, source: WeatherData["source"]): WeatherData {
-  const h = data.hourly;
-  if (!h?.time?.length) throw new WeatherError("The weather service returned no hourly data for this place.");
+export function normaliseHourly(body: unknown, source: WeatherData["source"]): WeatherData {
+  const h = isRecord(body) && isRecord(body.hourly) ? body.hourly : null;
+  if (!h || !Array.isArray(h.time) || h.time.length === 0) {
+    throw new WeatherError("The weather service returned no hourly data for this place.");
+  }
   const hours: HourPoint[] = [];
-  h.time.forEach((time, i) => {
-    const temp = num(h.temperature_2m?.[i]);
-    const feelsLike = num(h.apparent_temperature?.[i]);
-    const humidity = num(h.relative_humidity_2m?.[i]);
-    if (temp === null || feelsLike === null || humidity === null) return;
+  h.time.forEach((time: unknown, i: number) => {
+    const m = typeof time === "string" ? HOUR_TIME_RE.exec(time) : null;
+    const temp = numAt(h.temperature_2m, i);
+    const feelsLike = numAt(h.apparent_temperature, i);
+    const humidity = numAt(h.relative_humidity_2m, i);
+    if (!m || temp === null || feelsLike === null || humidity === null) return;
     hours.push({
-      time,
-      date: time.slice(0, 10),
-      hour: Number(time.slice(11, 13)),
+      time: time as string,
+      date: m[1],
+      hour: Number(m[2]),
       temp,
       feelsLike,
-      humidity,
-      uv: num(h.uv_index?.[i]),
-      wind: num(h.wind_speed_10m?.[i]),
+      humidity: Math.min(100, Math.max(0, humidity)),
+      uv: numAt(h.uv_index, i),
+      wind: numAt(h.wind_speed_10m, i),
     });
   });
   if (hours.length === 0) throw new WeatherError("The weather data for this place is incomplete. Please try another place.");
+  const b = body as Record<string, unknown>;
   return {
     source,
-    timezone: data.timezone ?? "local",
-    utcOffsetSeconds: data.utc_offset_seconds ?? 0,
+    timezone: optString(b.timezone) ?? "local",
+    utcOffsetSeconds: isFiniteNumber(b.utc_offset_seconds) ? b.utc_offset_seconds : 0,
     hours,
   };
 }
 
 const coords = (lat: number, lon: number) => `latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`;
 
-/** Live forecast: 3 days of hourly data in the location's local time. */
+/** Live forecast: 3 days of hourly data in the location's local time (cached for 10 minutes). */
 export async function getForecast(lat: number, lon: number, signal?: AbortSignal): Promise<WeatherData> {
+  assertCoords(lat, lon);
   const url =
     `${FORECAST_URL}?${coords(lat, lon)}` +
     `&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,uv_index,wind_speed_10m` +
     `&forecast_days=3&timezone=auto`;
-  return normaliseHourly(await getJson<HourlyResponse>(url, signal), "forecast");
+  return withAbort(
+    cached(`fc:${coords(lat, lon)}`, FORECAST_CACHE_MS, async () => normaliseHourly(await getJson(url), "forecast")),
+    signal,
+  );
 }
 
 /** Historical hourly data (dates are "YYYY-MM-DD", inclusive). The archive has no UV index. */
@@ -216,10 +296,19 @@ export async function getArchive(
   endDate: string,
   signal?: AbortSignal,
 ): Promise<WeatherData> {
+  assertCoords(lat, lon);
+  if (!DATE_RE.test(startDate) || !DATE_RE.test(endDate) || startDate > endDate) {
+    throw new WeatherError("Invalid date range for historical data.");
+  }
   const url =
     `${ARCHIVE_URL}?${coords(lat, lon)}&start_date=${startDate}&end_date=${endDate}` +
     `&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m&timezone=auto`;
-  return normaliseHourly(await getJson<HourlyResponse>(url, signal), "archive");
+  return withAbort(
+    cached(`ar:${coords(lat, lon)}:${startDate}:${endDate}`, Infinity, async () =>
+      normaliseHourly(await getJson(url), "archive"),
+    ),
+    signal,
+  );
 }
 
 /** Current local time at the location, as "YYYY-MM-DDTHH:00". */

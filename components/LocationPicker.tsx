@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import StepHeading from "@/components/StepHeading";
-import { DEFAULT_CITIES, placeLabel, searchCities, type Place } from "@/lib/weather";
+import { DEFAULT_CITIES, MAX_QUERY_LENGTH, placeLabel, searchCities, type Place } from "@/lib/weather";
 
 type Props = {
   selected: Place | null;
@@ -136,10 +136,11 @@ export default function LocationPicker({ selected, onSelect }: Props) {
           type="search"
           inputMode="search"
           autoComplete="off"
+          maxLength={MAX_QUERY_LENGTH}
           placeholder="Search another city…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="min-h-12 min-w-0 flex-1 rounded-lg border-2 border-stone-300 bg-white px-3 text-lg placeholder:text-stone-500 focus:border-loo-600 focus:outline-none"
+          className="min-h-12 min-w-0 flex-1 rounded-lg border-2 border-stone-500 bg-white px-3 text-lg placeholder:text-stone-500 focus:border-loo-600 focus:outline-none"
         />
         <button
           type="submit"
@@ -160,7 +161,7 @@ export default function LocationPicker({ selected, onSelect }: Props) {
       </button>
 
       <div aria-live="polite">
-        {searching && <p className="mt-3 text-base text-stone-600">Searching…</p>}
+        {searching && <p className="mt-3 text-base text-stone-800">Searching…</p>}
         {error && (
           <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-base font-medium text-red-800 ring-1 ring-red-200">
             {error}
@@ -182,7 +183,7 @@ export default function LocationPicker({ selected, onSelect }: Props) {
               >
                 <span>
                   <span className="font-semibold">{p.name}</span>
-                  <span className="text-stone-600">{placeLabel(p).slice(p.name.length)}</span>
+                  <span className="text-stone-700">{placeLabel(p).slice(p.name.length)}</span>
                 </span>
               </button>
             </li>
