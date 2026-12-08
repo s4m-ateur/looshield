@@ -60,7 +60,15 @@ export const DEFAULT_CITIES: Place[] = [
   { id: "1269843", name: "Hyderabad", admin1: "Telangana", country: "India", countryCode: "IN", latitude: 17.38405, longitude: 78.45636 },
 ];
 
-type OpenMeteoError = { error?: boolean; reason?: string };
+/** Demo mode: a real, severe past heatwave replayed through the same pipeline. */
+export const REPLAY_HEATWAVE = {
+  place: DEFAULT_CITIES[0], // Delhi
+  startDate: "2024-05-26",
+  endDate: "2024-05-28",
+  label: "Delhi, May 2024",
+} as const;
+
+type OpenMeteoError ={ error?: boolean; reason?: string };
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   // Combine the caller's signal with a timeout (done by hand for older phone browsers).
