@@ -38,6 +38,8 @@ export default function Header() {
           {t.header.line2a}
           <span className="underline decoration-yellow-300 decoration-4 underline-offset-4">{t.header.line2b}</span>.
         </p>
+        {/* Problem framing for "The Future We Need": the growing risk and who it hits. */}
+        <p className="mt-3 max-w-lg text-base font-semibold leading-snug">{t.header.future}</p>
       </div>
     </header>
   );

@@ -11,7 +11,7 @@ type JobKey = "delivery" | "construction" | "farm" | "vendor";
 export type Strings = {
   langName: string;
   skip: string;
-  header: { badge: string; line1: string; line2a: string; line2b: string; toggleLabel: string };
+  header: { badge: string; line1: string; line2a: string; line2b: string; future: string; toggleLabel: string };
   location: {
     heading: string;
     popular: string;
@@ -139,6 +139,8 @@ const en: Strings = {
     line1: "Weather apps say it's 44°C.",
     line2a: "We tell you ",
     line2b: "when it's safe to work",
+    future:
+      "The future we need: India's heatwaves get longer and more humid every year. Delivery riders, builders, farm workers and vendors can't stay indoors, so LooShield helps them work safely.",
     toggleLabel: "Language",
   },
   location: {
@@ -314,6 +316,8 @@ const hi: Strings = {
     line1: "मौसम ऐप बताते हैं 44°C है।",
     line2a: "हम बताते हैं ",
     line2b: "काम करना कब सुरक्षित है",
+    future:
+      "जिस भविष्य की हमें ज़रूरत है: भारत में लू हर साल लंबी और ज़्यादा उमस भरी हो रही है। डिलीवरी राइडर, मज़दूर, खेतिहर और रेहड़ी वाले घर में नहीं रह सकते, इसलिए LooShield उन्हें सुरक्षित काम करने में मदद करता है।",
     toggleLabel: "भाषा",
   },
   location: {
