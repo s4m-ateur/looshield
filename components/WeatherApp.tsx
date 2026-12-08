@@ -8,7 +8,9 @@ import RiskInfo from "@/components/RiskInfo";
 import RiskTimeline from "@/components/RiskTimeline";
 import SafeWindows from "@/components/SafeWindows";
 import SummaryCard from "@/components/SummaryCard";
-import { assessHours, safeWindows, summariseDay } from "@/lib/heat";
+import { assessHours, rangesAtLevel, safeWindows, summariseDay } from "@/lib/heat";
+import type { HourSpan, PlanDay, PlanRequest } from "@/lib/plan";
+import SafetyPlan from "@/components/SafetyPlan";
 import { DEFAULT_JOB, jobById, type JobId } from "@/lib/jobs";
 import { dayLabel, formatDate, formatHour, formatRange } from "@/lib/format";
 import StepHeading from "@/components/StepHeading";
@@ -140,8 +142,27 @@ export default function WeatherApp() {
       }
     }
 
+    // Compact per-day summary for the safety plan (never the raw weather JSON).
+    const span = (r: { startHour: number; endHour: number }): HourSpan => [r.startHour, r.endHour];
+    const planDays: PlanDay[] = days
+      .filter((d) => d.coveredWorkHours > 0)
+      .slice(0, 3)
+      .map((d) => {
+        const dh = risks.filter((h) => h.date === d.date);
+        const s = summariseDay(dh);
+        return {
+          label: labelFor(d.date),
+          safeWindows: d.windows.map(span),
+          danger: rangesAtLevel(dh, 2).map(span),
+          extreme: rangesAtLevel(dh, 3).map(span),
+          peakFeelsLike: Math.round(s?.peakFeelsLike ?? 0),
+          peakHour: s?.peakHour ?? 12,
+        };
+      });
+
     return {
       replay,
+      planDays,
       risks,
       days,
       coverage,
@@ -268,6 +289,19 @@ export default function WeatherApp() {
             )}
             <RiskTimeline hours={view.risks} labelFor={view.labelFor} title={view.timelineTitle} nowTime={view.nowTime} />
             <SafeWindows days={view.days} labelFor={view.labelFor} coverage={view.coverage} />
+            {view.planDays.length > 0 && (
+              <SafetyPlan
+                request={
+                  {
+                    city: shownPlace.name,
+                    jobId,
+                    lang: "en",
+                    replay: view.replay,
+                    days: view.planDays,
+                  } satisfies PlanRequest
+                }
+              />
+            )}
           </>
         )}
       </div>

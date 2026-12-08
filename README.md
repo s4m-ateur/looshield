@@ -4,7 +4,7 @@
 
 ("Loo" is the hot, dry summer wind of North India.)
 
-**Live demo:** coming soon
+**Live demo:** https://looshield.vercel.app
 
 Built for **PromptWars x synarch (Hack2Skill) 2026**, theme "The Future We Need".
 
@@ -63,7 +63,8 @@ git clone https://github.com/s4m-ateur/looshield.git
 cd looshield
 npm install
 copy .env.example .env.local
-# edit .env.local and set GEMINI_API_KEY and AI_MODEL (optional: without them the fallback plan is used)
+# edit .env.local: set GEMINI_API_KEY (free key from Google AI Studio).
+# AI_MODEL is optional (default gemini-3.5-flash-lite). Without a key the rule-based plan is used.
 npm run dev
 ```
 
