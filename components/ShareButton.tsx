@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { useLang } from "@/components/LangProvider";
 import { buildShareMessage, whatsappUrl } from "@/lib/share";
 
@@ -11,6 +11,8 @@ type Props = {
   replay: boolean;
 };
 
+type Device = "server" | "touch-share" | "touch" | "desktop";
+
 /** App link for the message: NEXT_PUBLIC_SITE_URL if set, else the address this page was opened from. */
 function siteUrl(): string {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -18,17 +20,45 @@ function siteUrl(): string {
   return typeof window === "undefined" ? "" : window.location.origin;
 }
 
+/** Phones/tablets (touch-first) use the native share sheet when the browser has one; desktops use wa.me. */
+function readDevice(): Device {
+  const touch = window.matchMedia("(pointer: coarse)").matches;
+  if (!touch) return "desktop";
+  return typeof navigator.share === "function" ? "touch-share" : "touch";
+}
+const noSubscribe = () => () => {};
+
 export default function ShareButton({ text, replay }: Props) {
   const { t } = useLang();
+  const device = useSyncExternalStore(noSubscribe, readDevice, (): Device => "server");
   const [copy, setCopy] = useState<{ message: string; state: "copied" | "failed" } | null>(null);
-  const message = buildShareMessage({
-    shareText: text,
-    site: siteUrl(),
-    replayNote: replay ? t.plan.shareReplay : undefined,
-    emergency: t.plan.shareEmergency,
-  });
-  // The "Copied!" note only applies to the message that was copied (not after a language or job switch).
+
+  // Built as soon as the plan is shown, so nothing async has to happen at tap time.
+  const message = useMemo(
+    () =>
+      buildShareMessage({
+        shareText: text,
+        site: siteUrl(),
+        replayNote: replay ? t.plan.shareReplay : undefined,
+        emergency: t.plan.shareEmergency,
+      }),
+    [text, replay, t],
+  );
+  const href = useMemo(() => whatsappUrl(message), [message]);
   const copyState = copy?.message === message ? copy.state : "idle";
+
+  function onShare(e: MouseEvent<HTMLAnchorElement>) {
+    if (device !== "touch-share") return; // plain link: the browser follows href itself
+    e.preventDefault();
+    // Called synchronously inside the tap, so the browser treats it as a user action.
+    // The app link is already inside the text: passing it again as `url` makes some apps show it twice
+    // and WhatsApp on Android sometimes drops a separate url.
+    navigator.share({ title: "LooShield", text: message }).catch((err: unknown) => {
+      // Cancelled by the user: do nothing. Any other refusal: open WhatsApp via the link instead.
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      window.location.href = href;
+    });
+  }
 
   async function copyText() {
     try {
@@ -39,13 +69,16 @@ export default function ShareButton({ text, replay }: Props) {
     }
   }
 
+  const desktop = device === "desktop";
   return (
     <div className="mt-5">
       <div className="flex gap-2">
         <a
-          href={whatsappUrl(message)}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={href}
+          onClick={onShare}
+          // New tab only on desktop; on phones wa.me opens the WhatsApp app from the same tab.
+          target={desktop ? "_blank" : undefined}
+          rel={desktop ? "noopener noreferrer" : undefined}
           className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1a7f4b] px-4 text-lg font-extrabold text-white shadow-lg hover:bg-[#156a3e] motion-safe:active:scale-95"
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6 shrink-0 fill-current">
@@ -58,13 +91,23 @@ export default function ShareButton({ text, replay }: Props) {
           onClick={() => void copyText()}
           className="min-h-14 shrink-0 rounded-2xl border-2 border-[#1a7f4b] bg-white px-3 text-base font-bold text-[#145c37] hover:bg-green-50"
         >
-          <span aria-hidden="true">📋 </span>
+          <span aria-hidden="true">{copyState === "copied" ? "✅ " : "📋 "}</span>
           {copyState === "copied" ? t.plan.copied : t.plan.copy}
         </button>
       </div>
       <p className="mt-2 text-center text-sm font-medium text-stone-700" aria-live="polite">
-        {copyState === "failed" ? t.plan.copyFailed : t.plan.shareHint}
+        {copyState === "failed" ? t.plan.copyFailed : copyState === "copied" ? t.plan.copied : t.plan.shareHint}
       </p>
+      {copyState === "failed" && (
+        <textarea
+          readOnly
+          value={message}
+          aria-label={t.plan.copy}
+          rows={6}
+          onFocus={(e) => e.currentTarget.select()}
+          className="mt-2 w-full rounded-xl border-2 border-stone-300 p-2 text-base text-ink"
+        />
+      )}
     </div>
   );
 }
