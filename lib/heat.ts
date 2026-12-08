@@ -238,3 +238,22 @@ export function summariseDay(hours: HourRisk[]): DaySummary | null {
     dangerHours: hours.filter((h) => h.level >= 2).length,
   };
 }
+
+// ---------------------------------------------------------------------------
+// "+°C future" view (stretch feature)
+// ---------------------------------------------------------------------------
+
+/** Steps offered by the future slider, °C added to temperature and feels-like. */
+export const FUTURE_OFFSETS = [0, 0.5, 1, 1.5, 2] as const;
+export const MAX_FUTURE_OFFSET = 2;
+
+/** Safe working hours on one day (05:00–20:00 windows), now and with `offsetC` added. */
+export function safeHoursWithOffset(
+  hours: HourInput[],
+  workload: Workload,
+  offsetC: number,
+  date: string,
+): { now: number; future: number } {
+  const count = (o: number) => safeWindows(assessHours(hours, workload, o)).find((d) => d.date === date)?.safeHours ?? 0;
+  return { now: count(0), future: count(offsetC) };
+}

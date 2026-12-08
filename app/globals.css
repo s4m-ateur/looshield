@@ -60,3 +60,36 @@ body {
   scrollbar-color: var(--color-loo-200) transparent;
   -webkit-overflow-scrolling: touch;
 }
+
+/* "+°C future" slider: thick track, big thumb (the input itself is 44px tall for touch). */
+.future-range {
+  appearance: none;
+  background: transparent;
+}
+.future-range::-webkit-slider-runnable-track {
+  height: 0.75rem;
+  border-radius: 9999px;
+  background: linear-gradient(to right, #f59e0b, #dc2626, #18181b);
+}
+.future-range::-moz-range-track {
+  height: 0.75rem;
+  border-radius: 9999px;
+  background: linear-gradient(to right, #f59e0b, #dc2626, #18181b);
+}
+.future-range::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -0.5rem;
+  height: 1.75rem;
+  width: 1.75rem;
+  border-radius: 9999px;
+  background: #fff;
+  border: 4px solid #b91c1c;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.future-range::-moz-range-thumb {
+  height: 1.25rem;
+  width: 1.25rem;
+  border-radius: 9999px;
+  background: #fff;
+  border: 4px solid #b91c1c;
+}

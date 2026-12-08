@@ -7,6 +7,7 @@ import {
   levelFromFeelsLike,
   levelFromWetBulb,
   riskFor,
+  safeHoursWithOffset,
   safeWindows,
   summariseDay,
   wetBulb,
@@ -140,4 +141,18 @@ test("safe windows: a day with only night hours has no covered work hours", () =
 test("heavy work never goes above Extreme, even with a future offset", () => {
   const h = { time: "2024-05-27T14:00", date: "2024-05-27", hour: 14, temp: 47, feelsLike: 47, humidity: 10 };
   assert.equal(riskFor(h, "heavy", 2).level, 3);
+});
+
+test("future offset: +1.5°C pushes 38°C feels-like hours from Caution to Danger", () => {
+  const date = "2024-05-26";
+  const day: HourInput[] = [];
+  for (let h = 0; h < 24; h++) {
+    const feelsLike = h >= 5 && h < 8 ? 30 : 38;
+    day.push({ time: `${date}T${String(h).padStart(2, "0")}:00`, date, hour: h, temp: feelsLike, feelsLike, humidity: 10 });
+  }
+  assert.deepEqual(safeHoursWithOffset(day, "moderate", 0, date), { now: 15, future: 15 });
+  assert.deepEqual(safeHoursWithOffset(day, "moderate", 1.5, date), { now: 15, future: 3 });
+  assert.equal(riskFor(day[12], "moderate", 1.5).adjFeelsLike, 39.5);
+  // An unknown date has no safe hours rather than throwing.
+  assert.deepEqual(safeHoursWithOffset(day, "moderate", 1, "2024-05-27"), { now: 0, future: 0 });
 });

@@ -6,6 +6,7 @@ import LocationPicker from "@/components/LocationPicker";
 import ReplayBanner from "@/components/ReplayBanner";
 import RiskInfo from "@/components/RiskInfo";
 import RiskTimeline from "@/components/RiskTimeline";
+import FutureSlider, { offsetLabel } from "@/components/FutureSlider";
 import SafeWindows from "@/components/SafeWindows";
 import SummaryCard from "@/components/SummaryCard";
 import { assessHours, rangesAtLevel, safeWindows, summariseDay } from "@/lib/heat";
@@ -35,6 +36,7 @@ export default function WeatherApp() {
   const [place, setPlace] = useState<Place | null>(null);
   const [jobId, setJobId] = useState<JobId>(DEFAULT_JOB);
   const [mode, setMode] = useState<Mode>("live");
+  const [offsetC, setOffsetC] = useState(0);
   const [data, setData] = useState<WeatherData | null>(null);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -103,8 +105,11 @@ export default function WeatherApp() {
     const hours = replay ? data.hours : upcomingHours(data, 48);
     if (hours.length === 0) return null;
     const today = replay ? undefined : localHourNow(data.utcOffsetSeconds).slice(0, 10);
-    const risks = assessHours(hours, job.workload);
-    const days = safeWindows(risks);
+    // Real data (+0°C) drives the safety plan; the "+°C future" view only changes what is shown.
+    const baseRisks = assessHours(hours, job.workload);
+    const baseDays = safeWindows(baseRisks);
+    const risks = offsetC > 0 ? assessHours(hours, job.workload, offsetC) : baseRisks;
+    const days = offsetC > 0 ? safeWindows(risks) : baseDays;
 
     const coverage: Record<string, { first: number; last: number }> = {};
     for (const h of risks) {
@@ -145,11 +150,11 @@ export default function WeatherApp() {
 
     // Compact per-day summary for the safety plan (never the raw weather JSON).
     const span = (r: { startHour: number; endHour: number }): HourSpan => [r.startHour, r.endHour];
-    const planDays: PlanDay[] = days
+    const planDays: PlanDay[] = baseDays
       .filter((d) => d.coveredWorkHours > 0)
       .slice(0, 3)
       .map((d) => {
-        const dh = risks.filter((h) => h.date === d.date);
+        const dh = baseRisks.filter((h) => h.date === d.date);
         const s = summariseDay(dh);
         return {
           label: labelFor(d.date),
@@ -161,9 +166,19 @@ export default function WeatherApp() {
         };
       });
 
+    const future = {
+      hoursNow: baseDays.find((d) => d.date === glanceDay.date)?.safeHours ?? 0,
+      hoursFuture: glanceDay.safeHours,
+      dayPhrase:
+        !replay && glanceDay.date === today
+          ? t.future.today
+          : t.future.onDay(replay ? formatDate(glanceDay.date, false, lang) : labelFor(glanceDay.date)),
+    };
+
     return {
       replay,
       planDays,
+      future,
       risks,
       days,
       coverage,
@@ -182,7 +197,7 @@ export default function WeatherApp() {
           )
         : t.timeline.next48,
     };
-  }, [data, job.workload, lang, t]);
+  }, [data, job.workload, lang, t, offsetC]);
 
   const shownPlace = mode === "replay" ? REPLAY_HEATWAVE.place : place;
   const shownPlaceName = mode === "replay" ? t.replay.place : place ? placeName(place, t) : "";
@@ -285,6 +300,11 @@ export default function WeatherApp() {
                 {jobLabel}
               </span>
             </p>
+            {offsetC > 0 && (
+              <p className="rounded-2xl bg-red-700 px-4 py-2 text-base font-extrabold text-white shadow" role="status">
+                {t.future.badge(offsetLabel(offsetC))}
+              </p>
+            )}
             {view.summary && (
               <SummaryCard
                 focus={view.focus}
@@ -295,7 +315,13 @@ export default function WeatherApp() {
                 windows={view.glanceDay}
               />
             )}
-            <RiskTimeline hours={view.risks} labelFor={view.labelFor} title={view.timelineTitle} nowTime={view.nowTime} />
+            <RiskTimeline
+              hours={view.risks}
+              labelFor={view.labelFor}
+              title={offsetC > 0 ? `${view.timelineTitle} · +${offsetLabel(offsetC)}°C` : view.timelineTitle}
+              nowTime={view.nowTime}
+            />
+            <FutureSlider offset={offsetC} onChange={setOffsetC} {...view.future} />
             <SafeWindows days={view.days} labelFor={view.labelFor} coverage={view.coverage} />
             {view.planDays.length > 0 && (
               <SafetyPlan

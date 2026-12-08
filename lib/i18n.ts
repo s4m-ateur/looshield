@@ -95,6 +95,18 @@ export type Strings = {
     shareReplay: string;
     shareEmergency: string;
   };
+  future: {
+    heading: string;
+    intro: string;
+    valueText: (x: string) => string;
+    drop: (x: string, day: string, a: number, b: number) => string;
+    same: (x: string, day: string, a: number) => string;
+    hint: string;
+    badge: (x: string) => string;
+    planNote: string;
+    today: string;
+    onDay: (d: string) => string;
+  };
   why: { heading: string; body: [string, string, string, string, string]; steps: { title: string; text: string }[] };
   info: {
     heading: string;
@@ -231,6 +243,18 @@ const en: Strings = {
     copyFailed: "Could not copy. Please select the text and copy it.",
     shareReplay: "⏪ Replay of a real heatwave (Delhi, May 2024), not today's forecast.",
     shareEmergency: "Emergency: call 112, ambulance 108.",
+  },
+  future: {
+    heading: "A hotter future",
+    intro: "India is warming. Add degrees to see how the safe hours shrink.",
+    valueText: (x) => `${x} degrees warmer`,
+    drop: (x, day, a, b) => `In a +${x}°C world, safe working hours ${day} drop from ${a} to ${b}.`,
+    same: (x, day, a) => `In a +${x}°C world, safe working hours ${day} stay at ${a}.`,
+    hint: "Drag the slider to add 0.5–2°C of warming.",
+    badge: (x) => `🌡️ +${x}°C future view, not the forecast`,
+    planNote: "The safety plan below uses the real data (+0°C).",
+    today: "today",
+    onDay: (d) => `on ${d}`,
   },
   why: {
     heading: "Why LooShield?",
@@ -389,6 +413,18 @@ const hi: Strings = {
     copyFailed: "कॉपी नहीं हुआ। टेक्स्ट चुनकर कॉपी करें।",
     shareReplay: "⏪ यह मई 2024 की असली लू (दिल्ली) का रीप्ले है, आज का मौसम नहीं।",
     shareEmergency: "आपात स्थिति में 112, एम्बुलेंस 108 पर कॉल करें।",
+  },
+  future: {
+    heading: "आने वाला गर्म भविष्य",
+    intro: "भारत गर्म हो रहा है। डिग्री बढ़ाकर देखें कि सुरक्षित घंटे कितने घटते हैं।",
+    valueText: (x) => `${x} डिग्री ज़्यादा गर्म`,
+    drop: (x, day, a, b) => `+${x}°C ज़्यादा गर्म दुनिया में, ${day} काम के सुरक्षित घंटे ${a} से घटकर ${b} रह जाते हैं।`,
+    same: (x, day, a) => `+${x}°C ज़्यादा गर्म दुनिया में भी, ${day} काम के सुरक्षित घंटे ${a} ही रहते हैं।`,
+    hint: "0.5–2°C गर्मी जोड़ने के लिए स्लाइडर खिसकाएँ।",
+    badge: (x) => `🌡️ +${x}°C भविष्य का अनुमान, आज का मौसम नहीं`,
+    planNote: "नीचे का सुरक्षा प्लान असली डेटा (+0°C) पर बना है।",
+    today: "आज",
+    onDay: (d) => `${d} को`,
   },
   why: {
     heading: "LooShield क्यों?",
