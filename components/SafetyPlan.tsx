@@ -1,74 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { fallbackPlan } from "@/lib/fallbackPlan";
-import type { PlanRequest, PlanResponse } from "@/lib/plan";
 import { useLang } from "@/components/LangProvider";
-import ShareButton from "@/components/ShareButton";
 import ReadAloud from "@/components/ReadAloud";
+import ShareButton from "@/components/ShareButton";
+import { usePlan } from "@/hooks/usePlan";
+import type { PlanRequest } from "@/lib/plan";
 
 type Props = {
   request: PlanRequest;
 };
 
-const clientCache = new Map<string, PlanResponse>();
-
-/** Fetch the plan from our own API route; on any failure, build the rule-based plan in the browser. */
-async function loadPlan(req: PlanRequest, signal: AbortSignal): Promise<PlanResponse> {
-  try {
-    const res = await fetch("/api/plan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(req),
-      signal,
-    });
-    if (!res.ok) throw new Error(String(res.status));
-    const data = (await res.json()) as PlanResponse;
-    if (!data?.plan?.headline) throw new Error("bad reply");
-    return data;
-  } catch (err) {
-    if (signal.aborted) throw err;
-    return { plan: fallbackPlan(req), source: "fallback" };
-  }
-}
-
+/** The safety plan card: AI-written when available, otherwise the rule-based plan with a retry button. */
 export default function SafetyPlan({ request }: Props) {
   const { t } = useLang();
   const p = t.plan;
-  const key = JSON.stringify(request);
-  const [result, setResult] = useState<{ key: string; value: PlanResponse } | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const abortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    if (clientCache.has(key)) return;
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    // Small delay so quick job / language switches don't each fire a request.
-    const timer = setTimeout(() => {
-      loadPlan(JSON.parse(key) as PlanRequest, controller.signal)
-        .then((value) => {
-          clientCache.set(key, value);
-          if (!controller.signal.aborted) setResult({ key, value });
-        })
-        .catch(() => {
-          /* aborted: a newer request is on its way */
-        });
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [key, attempt]);
-
-  function retry() {
-    clientCache.delete(key);
-    setResult(null);
-    setAttempt((a) => a + 1);
-  }
-
-  const current = clientCache.get(key) ?? (result?.key === key ? result.value : null);
+  const { plan: current, retry } = usePlan(request);
 
   return (
     <section aria-labelledby="plan-heading" aria-busy={!current} className="card">
@@ -137,7 +83,8 @@ export default function SafetyPlan({ request }: Props) {
   );
 }
 
-function PlanList({ icon, title, items, tone }: { icon: string; title: string; items: string[]; tone?: "warn" }) {
+/** One titled list of plan bullets; "warn" tints it yellow for the warning signs. */
+function PlanList({ icon, title, items, tone }: { icon: string; title: string; items: readonly string[]; tone?: "warn" }) {
   return (
     <div className="mt-4">
       <h3 className="flex items-center gap-2 text-lg font-extrabold">

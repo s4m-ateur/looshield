@@ -28,7 +28,7 @@ const LangContext = createContext<Ctx>({ lang: "en", t: STRINGS.en, setLang: () 
 
 /** Holds the chosen language (remembered on this phone) and keeps <html lang> in sync. */
 export function LangProvider({ children }: { children: React.ReactNode }) {
-  const lang = useSyncExternalStore(subscribe, readLang, () => "en" as Lang);
+  const lang = useSyncExternalStore(subscribe, readLang, (): Lang => "en");
 
   const setLang = useCallback((l: Lang) => {
     try {

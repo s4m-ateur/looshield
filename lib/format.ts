@@ -21,6 +21,9 @@ export function formatHour(hour: number, lang: Lang = "en"): string {
   return `${h12(hour)} ${period(hour)}`;
 }
 
+/** A +°C offset for display: 1 → "1", 1.5 → "1.5". */
+export const offsetLabel = (offsetC: number): string => (Number.isInteger(offsetC) ? String(offsetC) : offsetC.toFixed(1));
+
 /**
  * Range with an exclusive end: (6, 11) → "6–11 AM" / "सुबह 6–11 बजे",
  * (11, 14) → "11 AM–2 PM" / "सुबह 11 बजे – दोपहर 2 बजे", (18, 20) → "6–8 PM" / "शाम 6–8 बजे".

@@ -1,7 +1,9 @@
 // Open-Meteo fetchers: geocoding, live forecast and historical archive.
 // Free, no API key. Runs in the browser (Open-Meteo allows CORS).
 // Every response is shape-checked at runtime before use, and every input is validated.
-// Keep this file free of imports so the tests can run it directly under Node's type stripping.
+// The same code runs in the browser and in the tests (with a mocked fetch).
+
+import { isFiniteNumber, isRecord } from "./guards.ts";
 
 export type Place = {
   id: string;
@@ -77,10 +79,11 @@ export const REPLAY_HEATWAVE = {
   endDate: "2024-05-28",
 } as const;
 
+/** Place id used for the browser's own GPS position. */
+export const MY_LOCATION_ID = "my-location";
+
 // ---------- Small runtime checks ----------
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const optString = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v : undefined);
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -104,6 +107,12 @@ export function cleanQuery(query: string): string {
 
 // ---------- In-memory cache (per page load) ----------
 
+/** Remove the oldest entry (Maps keep insertion order). */
+function dropOldest(map: Map<string, unknown>): void {
+  const oldest = map.keys().next();
+  if (!oldest.done) map.delete(oldest.value);
+}
+
 type CacheEntry = { at: number; value: Promise<unknown> };
 const cache = new Map<string, CacheEntry>();
 
@@ -113,13 +122,14 @@ const cache = new Map<string, CacheEntry>();
  */
 function cached<T>(key: string, maxAgeMs: number, load: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
+  // Each key prefix (geo:, fc:, ar:) is only ever stored by one loader, so the entry holds a Promise<T>.
   if (hit && Date.now() - hit.at < maxAgeMs) return hit.value as Promise<T>;
   const value = load();
   cache.set(key, { at: Date.now(), value });
   value.catch(() => {
     if (cache.get(key)?.value === value) cache.delete(key);
   });
-  if (cache.size > CACHE_MAX_ENTRIES) cache.delete(cache.keys().next().value as string);
+  if (cache.size > CACHE_MAX_ENTRIES) dropOldest(cache);
   return value;
 }
 
@@ -240,19 +250,21 @@ const numAt = (arr: unknown, i: number): number | null => {
  * (the safe-window logic treats the gap as a break). UV and wind are optional.
  */
 export function normaliseHourly(body: unknown, source: WeatherData["source"]): WeatherData {
-  const h = isRecord(body) && isRecord(body.hourly) ? body.hourly : null;
-  if (!h || !Array.isArray(h.time) || h.time.length === 0) {
-    throw new WeatherError("The weather service returned no hourly data for this place.");
-  }
+  const noData = (): WeatherError => new WeatherError("The weather service returned no hourly data for this place.");
+  if (!isRecord(body) || !isRecord(body.hourly)) throw noData();
+  const h = body.hourly;
+  const times: unknown = h.time;
+  if (!Array.isArray(times) || times.length === 0) throw noData();
   const hours: HourPoint[] = [];
-  h.time.forEach((time: unknown, i: number) => {
-    const m = typeof time === "string" ? HOUR_TIME_RE.exec(time) : null;
+  times.forEach((time: unknown, i: number) => {
+    if (typeof time !== "string") return;
+    const m = HOUR_TIME_RE.exec(time);
     const temp = numAt(h.temperature_2m, i);
     const feelsLike = numAt(h.apparent_temperature, i);
     const humidity = numAt(h.relative_humidity_2m, i);
     if (!m || temp === null || feelsLike === null || humidity === null) return;
     hours.push({
-      time: time as string,
+      time,
       date: m[1],
       hour: Number(m[2]),
       temp,
@@ -263,18 +275,17 @@ export function normaliseHourly(body: unknown, source: WeatherData["source"]): W
     });
   });
   if (hours.length === 0) throw new WeatherError("The weather data for this place is incomplete. Please try another place.");
-  const b = body as Record<string, unknown>;
   return {
     source,
-    timezone: optString(b.timezone) ?? "local",
-    utcOffsetSeconds: isFiniteNumber(b.utc_offset_seconds) ? b.utc_offset_seconds : 0,
+    timezone: optString(body.timezone) ?? "local",
+    utcOffsetSeconds: isFiniteNumber(body.utc_offset_seconds) ? body.utc_offset_seconds : 0,
     hours,
   };
 }
 
 const coords = (lat: number, lon: number) => `latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`;
 
-/** Live forecast: 3 days of hourly data in the location's local time (cached for 10 minutes). */
+/** Live forecast: 3 days of hourly data in the location's local time (cached for 30 minutes). */
 export async function getForecast(lat: number, lon: number, signal?: AbortSignal): Promise<WeatherData> {
   assertCoords(lat, lon);
   const url =

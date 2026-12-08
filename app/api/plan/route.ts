@@ -9,6 +9,8 @@ const RATE_WINDOW_MS = 10 * 60_000;
 const RATE_MAX = 30;
 const hits = new Map<string, number[]>();
 const CACHE_MS = 30 * 60_000;
+const CACHE_MAX_ENTRIES = 200;
+const MAX_TRACKED_IPS = 5_000;
 const cache = new Map<string, { at: number; value: PlanResponse }>();
 
 function rateLimited(ip: string): boolean {
@@ -16,7 +18,8 @@ function rateLimited(ip: string): boolean {
   const recent = (hits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
   recent.push(now);
   hits.set(ip, recent);
-  if (hits.size > 5_000) hits.clear();
+  // Bound memory: forgetting everyone at once is fine for a soft limit.
+  if (hits.size > MAX_TRACKED_IPS) hits.clear();
   return recent.length > RATE_MAX;
 }
 
@@ -59,7 +62,10 @@ export async function POST(request: Request) {
   }
   if (result.source === "ai") {
     cache.set(key, { at: Date.now(), value: result });
-    if (cache.size > 200) cache.delete(cache.keys().next().value as string);
+    if (cache.size > CACHE_MAX_ENTRIES) {
+      const oldest = cache.keys().next();
+      if (!oldest.done) cache.delete(oldest.value);
+    }
   }
   return json(result);
 }

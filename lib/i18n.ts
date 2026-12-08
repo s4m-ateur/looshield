@@ -1,6 +1,7 @@
 // All UI text in English and Hindi (plain everyday Hindi, Devanagari).
 // Components read these through useLang() from components/LangProvider.tsx.
 import { addDays, formatDate, type Lang } from "./format.ts";
+import { MY_LOCATION_ID, placeLabel, type Place } from "./weather.ts";
 
 export type { Lang };
 export const LANGS: Lang[] = ["en", "hi"];
@@ -503,4 +504,10 @@ export function futureDayPhrase(date: string, today: string | undefined, lang: L
   if (today && date === today) return f.today;
   if (today && date === addDays(today, 1)) return f.tomorrow;
   return f.onDay(formatDate(date, false, lang));
+}
+
+/** Display name for a place in the current language ("My location", a translated city, or "City, State, Country"). */
+export function placeName(p: Place, t: Strings): string {
+  if (p.id === MY_LOCATION_ID) return t.location.myLocation;
+  return t.cityName[p.id] ?? placeLabel(p);
 }

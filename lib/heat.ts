@@ -1,6 +1,6 @@
 // Heat-risk logic. Pure functions only: no UI, no fetching.
 // The thresholds are a SIMPLIFIED HEURISTIC for this prototype, not a medical standard.
-// Keep this file free of imports so it runs directly under Node's type stripping (npm run test:heat).
+// No imports, so it can be reused anywhere (browser, server, tests).
 
 // ---------- Tunable constants ----------
 
@@ -98,10 +98,15 @@ export const levelFromFeelsLike = (feelsLikeC: number): RiskLevel => levelFrom(f
 
 export const levelFromWetBulb = (wetBulbC: number): RiskLevel => levelFrom(wetBulbC, WET_BULB_THRESHOLDS);
 
+/** The next level up, capped at Extreme. */
+const ONE_LEVEL_WORSE: Readonly<Record<RiskLevel, RiskLevel>> = { 0: 1, 1: 2, 2: 3, 3: 3 };
+
+/** The higher (worse) of two levels. */
+export const worseLevel = (a: RiskLevel, b: RiskLevel): RiskLevel => (a >= b ? a : b);
+
 /** Heavy work makes any non-safe hour one level worse (capped at Extreme). */
 export function adjustForWorkload(level: RiskLevel, workload: Workload): RiskLevel {
-  if (workload === "heavy" && level >= 1) return Math.min(3, level + 1) as RiskLevel;
-  return level;
+  return workload === "heavy" && level >= 1 ? ONE_LEVEL_WORSE[level] : level;
 }
 
 /**
@@ -112,7 +117,8 @@ export function riskFor<T extends HourInput>(hour: T, workload: Workload, offset
   const adjTemp = hour.temp + offsetC;
   const adjFeelsLike = hour.feelsLike + offsetC;
   const wb = wetBulb(adjTemp, hour.humidity);
-  const weatherLevel = Math.max(levelFromFeelsLike(adjFeelsLike), levelFromWetBulb(wb)) as RiskLevel;
+  // The worse of the two signals: dry heat shows up in feels-like, humid heat in wet-bulb.
+  const weatherLevel = worseLevel(levelFromFeelsLike(adjFeelsLike), levelFromWetBulb(wb));
   return {
     ...hour,
     adjTemp,
@@ -123,8 +129,22 @@ export function riskFor<T extends HourInput>(hour: T, workload: Workload, offset
   };
 }
 
-export function assessHours<T extends HourInput>(hours: T[], workload: Workload, offsetC = 0): HourRisk<T>[] {
+/** Risk for every hour of a list (see riskFor). */
+export function assessHours<T extends HourInput>(hours: readonly T[], workload: Workload, offsetC = 0): HourRisk<T>[] {
   return hours.map((h) => riskFor(h, workload, offsetC));
+}
+
+// ---------- Grouping ----------
+
+/** Hours grouped by local date, in first-seen order; each group keeps the input order. */
+export function groupByDate<T extends { date: string }>(hours: readonly T[]): Map<string, T[]> {
+  const byDate = new Map<string, T[]>();
+  for (const h of hours) {
+    const group = byDate.get(h.date);
+    if (group) group.push(h);
+    else byDate.set(h.date, [h]);
+  }
+  return byDate;
 }
 
 // ---------- Safe work windows ----------
@@ -136,19 +156,11 @@ const isWorkHour = (hour: number) => hour >= WORK_DAY_START_HOUR && hour < WORK_
  * level ≤ MAX_SAFE_LEVEL, at least MIN_WINDOW_HOURS long. A missing hour breaks a run.
  * Days are returned in date order, windows sorted by start time.
  */
-export function safeWindows(hours: HourRisk[]): DayWindows[] {
-  const byDate = new Map<string, HourRisk[]>();
-  for (const h of hours) {
-    if (!byDate.has(h.date)) byDate.set(h.date, []);
-    byDate.get(h.date)!.push(h);
-  }
-
+export function safeWindows(hours: readonly HourRisk[]): DayWindows[] {
+  const byDate = groupByDate(hours);
   const days: DayWindows[] = [];
   for (const date of [...byDate.keys()].sort()) {
-    const work = byDate
-      .get(date)!
-      .filter((h) => isWorkHour(h.hour))
-      .sort((a, b) => a.hour - b.hour);
+    const work = (byDate.get(date) ?? []).filter((h) => isWorkHour(h.hour)).sort((a, b) => a.hour - b.hour);
 
     const windows: SafeWindow[] = [];
     let runStart: number | null = null;
@@ -190,24 +202,23 @@ export function safeWindows(hours: HourRisk[]): DayWindows[] {
 
 export type HourRange = { startHour: number; endHour: number; level: RiskLevel };
 
-/** Consecutive runs of hours (within one day's list) at exactly `level`. */
-export function rangesAtLevel(hours: HourRisk[], level: RiskLevel): HourRange[] {
-  const ranges: HourRange[] = [];
-  let cur: HourRange | null = null;
+/**
+ * Split one day's hours into runs of consecutive hours at the same level, in time order
+ * (end hour exclusive). A missing hour also starts a new run.
+ */
+export function levelRuns(hours: readonly Pick<HourRisk, "hour" | "level">[]): HourRange[] {
+  const runs: HourRange[] = [];
   for (const h of [...hours].sort((a, b) => a.hour - b.hour)) {
-    if (h.level === level) {
-      if (cur && h.hour === cur.endHour) cur.endHour = h.hour + 1;
-      else {
-        if (cur) ranges.push(cur);
-        cur = { startHour: h.hour, endHour: h.hour + 1, level };
-      }
-    } else if (cur) {
-      ranges.push(cur);
-      cur = null;
-    }
+    const last = runs[runs.length - 1];
+    if (last && last.level === h.level && last.endHour === h.hour) last.endHour = h.hour + 1;
+    else runs.push({ startHour: h.hour, endHour: h.hour + 1, level: h.level });
   }
-  if (cur) ranges.push(cur);
-  return ranges;
+  return runs;
+}
+
+/** Consecutive runs of hours (within one day's list) at exactly `level`. */
+export function rangesAtLevel(hours: readonly Pick<HourRisk, "hour" | "level">[], level: RiskLevel): HourRange[] {
+  return levelRuns(hours).filter((r) => r.level === level);
 }
 
 export type DaySummary = {
@@ -221,7 +232,8 @@ export type DaySummary = {
   dangerHours: number;
 };
 
-export function summariseDay(hours: HourRisk[]): DaySummary | null {
+/** Peak feels-like, worst level and worst hours for one day's hours (null when empty). */
+export function summariseDay(hours: readonly HourRisk[]): DaySummary | null {
   if (hours.length === 0) return null;
   let peak = hours[0];
   let maxLevel: RiskLevel = 0;
@@ -249,7 +261,7 @@ export const MAX_FUTURE_OFFSET = 2;
 
 /** Safe working hours on one day (05:00–20:00 windows), now and with `offsetC` added. */
 export function safeHoursWithOffset(
-  hours: HourInput[],
+  hours: readonly HourInput[],
   workload: Workload,
   offsetC: number,
   date: string,

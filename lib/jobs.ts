@@ -1,4 +1,4 @@
-import type { Workload } from "@/lib/heat";
+import type { Workload } from "./heat.ts";
 
 export type JobId = "delivery" | "construction" | "farm" | "vendor";
 

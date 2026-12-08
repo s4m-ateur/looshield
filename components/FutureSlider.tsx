@@ -2,6 +2,7 @@
 
 import { useLang } from "@/components/LangProvider";
 import { FUTURE_OFFSETS, MAX_FUTURE_OFFSET } from "@/lib/heat";
+import { offsetLabel } from "@/lib/format";
 
 type Props = {
   offset: number;
@@ -12,9 +13,6 @@ type Props = {
   /** "today" / "on Sun, 26 May", already translated. */
   dayPhrase: string;
 };
-
-/** Formats 0.5 → "0.5", 2 → "2". */
-export const offsetLabel = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
 
 /** "+°C future" slider: shows how warming shrinks safe working hours. */
 export default function FutureSlider({ offset, onChange, hoursNow, hoursFuture, dayPhrase }: Props) {

@@ -119,7 +119,7 @@ All thresholds are named constants at the top of `lib/heat.ts`, so they are easy
 npm test
 ```
 
-53 Vitest tests cover: wet-bulb and every risk threshold (boundaries and workload), safe windows, the +°C offset, the fallback plan in English and Hindi, EN/HI string parity, `/api/plan` validation (valid → 200 with fallback, invalid → 400, plus 413 / 415), Open-Meteo parsing and errors (mocked `fetch`), date and time labels, and the WhatsApp message (under 500 characters, always includes 112 / 108).
+69 Vitest tests cover: wet-bulb and every risk threshold (boundaries and workload), safe windows, the +°C offset, the fallback plan in English and Hindi, EN/HI string parity, `/api/plan` validation (valid → 200 with fallback, invalid → 400, plus 413 / 415), Open-Meteo parsing and errors (mocked `fetch`), date and time labels, the WhatsApp message (under 500 characters, always includes 112 / 108), the results-screen builder (`lib/dayView.ts`) and the shared runtime guards.
 
 `npm run check` runs lint + typecheck + tests + production build. GitHub Actions runs the same on every push.
 

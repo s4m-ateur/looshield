@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RISK_LEVELS, type HourRisk } from "@/lib/heat";
+import { groupByDate, levelRuns, RISK_LEVELS, type HourRisk } from "@/lib/heat";
 import type { HourPoint } from "@/lib/weather";
 import { formatHour, formatRange } from "@/lib/format";
 import { RISK_STYLE } from "@/components/riskStyles";
@@ -23,30 +23,14 @@ const MAX_PX = 120;
 const barHeight = (c: number) =>
   Math.round(MIN_PX + ((Math.min(MAX_C, Math.max(MIN_C, c)) - MIN_C) / (MAX_C - MIN_C)) * (MAX_PX - MIN_PX));
 
-/** Runs of consecutive hours at the same risk level, e.g. 10–18 h Extreme (end hour exclusive). */
-function levelRuns(hours: HourRisk<HourPoint>[]) {
-  const runs: { start: number; end: number; level: HourRisk<HourPoint>["level"] }[] = [];
-  for (const h of hours) {
-    const last = runs[runs.length - 1];
-    if (last && last.level === h.level && last.end === h.hour) last.end = h.hour + 1;
-    else runs.push({ start: h.hour, end: h.hour + 1, level: h.level });
-  }
-  return runs;
-}
-
 export default function RiskTimeline({ hours, labelFor, title, nowTime }: Props) {
   const { t, lang } = useLang();
   const tl = t.timeline;
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const selected = hours.find((h) => h.time === selectedTime) ?? hours[0];
 
-  // Group consecutive hours by date for the day headers.
-  const groups: { date: string; hours: HourRisk<HourPoint>[] }[] = [];
-  for (const h of hours) {
-    const last = groups[groups.length - 1];
-    if (last && last.date === h.date) last.hours.push(h);
-    else groups.push({ date: h.date, hours: [h] });
-  }
+  // One group per day (hours arrive in time order) for the day headers.
+  const groups = [...groupByDate(hours)].map(([date, dayHours]) => ({ date, hours: dayHours }));
 
   if (!selected) return null;
   const s = RISK_STYLE[selected.level];
@@ -76,7 +60,7 @@ export default function RiskTimeline({ hours, labelFor, title, nowTime }: Props)
             <li key={g.date}>
               {labelFor(g.date)}:{" "}
               {levelRuns(g.hours)
-                .map((r) => `${formatRange(r.start, r.end, lang)} ${t.risk.label[r.level]}`)
+                .map((r) => `${formatRange(r.startHour, r.endHour, lang)} ${t.risk.label[r.level]}`)
                 .join("; ")}
             </li>
           ))}

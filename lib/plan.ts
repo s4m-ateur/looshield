@@ -1,11 +1,14 @@
 // Safety-plan types plus the runtime checks shared by the browser, the API route and the tests.
-// Imports use explicit .ts paths so Node's type stripping can run the tests without a build step.
 import { formatHour, formatRange, type Lang } from "./format.ts";
+import { isFiniteNumber, isIntInRange, isRecord } from "./guards.ts";
 
 export type { Lang };
 
 export const JOB_IDS = ["delivery", "construction", "farm", "vendor"] as const;
 export type PlanJobId = (typeof JOB_IDS)[number];
+
+/** True for one of the known job ids. */
+export const isPlanJobId = (v: unknown): v is PlanJobId => JOB_IDS.some((id) => id === v);
 
 /** [startHour, endHour) pairs, e.g. [6, 10] means 6–10 AM. */
 export type HourSpan = [number, number];
@@ -49,9 +52,16 @@ export const MAX_DAYS = 4;
 export const MAX_SHARE_CHARS = 500;
 export const MAX_BODY_BYTES = 8_000;
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isInt = (v: unknown, min: number, max: number): v is number =>
-  typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
+// Length caps for untrusted text.
+const MAX_CITY_CHARS = 80;
+const MAX_DAY_LABEL_CHARS = 30;
+const MAX_SPANS_PER_LIST = 12;
+const MAX_HEADLINE_CHARS = 160;
+const MAX_BULLET_CHARS = 220;
+const MAX_EMERGENCY_CHARS = 240;
+/** Accepted feels-like range, °C: anything outside is a bad request, not weather. */
+const PEAK_MIN_C = -50;
+const PEAK_MAX_C = 70;
 
 /** Strip control characters and angle brackets, collapse spaces, cap the length. */
 export function cleanText(v: unknown, max: number): string {
@@ -64,10 +74,10 @@ export function cleanText(v: unknown, max: number): string {
 }
 
 function parseSpans(v: unknown): HourSpan[] | null {
-  if (!Array.isArray(v) || v.length > 12) return null;
+  if (!Array.isArray(v) || v.length > MAX_SPANS_PER_LIST) return null;
   const out: HourSpan[] = [];
   for (const s of v) {
-    if (!Array.isArray(s) || s.length !== 2 || !isInt(s[0], 0, 23) || !isInt(s[1], 1, 24) || s[1] <= s[0]) return null;
+    if (!Array.isArray(s) || s.length !== 2 || !isIntInRange(s[0], 0, 23) || !isIntInRange(s[1], 1, 24) || s[1] <= s[0]) return null;
     out.push([s[0], s[1]]);
   }
   return out;
@@ -76,26 +86,25 @@ function parseSpans(v: unknown): HourSpan[] | null {
 /** Validate an untrusted /api/plan request body. Returns null when anything is off. */
 export function parsePlanRequest(body: unknown): PlanRequest | null {
   if (!isRecord(body)) return null;
-  const city = cleanText(body.city, 80);
-  const jobId = body.jobId;
-  const lang = body.lang;
-  if (!city || !JOB_IDS.includes(jobId as PlanJobId) || (lang !== "en" && lang !== "hi")) return null;
+  const city = cleanText(body.city, MAX_CITY_CHARS);
+  const { jobId, lang } = body;
+  if (!city || !isPlanJobId(jobId) || (lang !== "en" && lang !== "hi")) return null;
   if (typeof body.replay !== "boolean") return null;
   if (!Array.isArray(body.days) || body.days.length === 0 || body.days.length > MAX_DAYS) return null;
   const days: PlanDay[] = [];
   for (const d of body.days) {
     if (!isRecord(d)) return null;
-    const label = cleanText(d.label, 30);
+    const label = cleanText(d.label, MAX_DAY_LABEL_CHARS);
     const safeWindows = parseSpans(d.safeWindows);
     const danger = parseSpans(d.danger);
     const extreme = parseSpans(d.extreme);
     const peak = d.peakFeelsLike;
     if (!label || !safeWindows || !danger || !extreme) return null;
-    if (typeof peak !== "number" || !Number.isFinite(peak) || peak < -50 || peak > 70) return null;
-    if (!isInt(d.peakHour, 0, 23)) return null;
+    if (!isFiniteNumber(peak) || peak < PEAK_MIN_C || peak > PEAK_MAX_C) return null;
+    if (!isIntInRange(d.peakHour, 0, 23)) return null;
     days.push({ label, safeWindows, danger, extreme, peakFeelsLike: Math.round(peak), peakHour: d.peakHour });
   }
-  return { city, jobId: jobId as PlanJobId, lang, replay: body.replay, days };
+  return { city, jobId, lang, replay: body.replay, days };
 }
 
 const spans = (s: HourSpan[], lang: Lang) => s.map(([a, b]) => formatRange(a, b, lang)).join(", ");
@@ -121,7 +130,7 @@ const DEVANAGARI = /[ऀ-ॿ]/;
 
 function cleanList(v: unknown, min: number, max: number): string[] | null {
   if (!Array.isArray(v)) return null;
-  const items = v.map((x) => cleanText(x, 220)).filter(Boolean);
+  const items = v.map((x) => cleanText(x, MAX_BULLET_CHARS)).filter(Boolean);
   if (items.length < min) return null;
   return items.slice(0, max);
 }
@@ -148,14 +157,30 @@ export function parseSafetyPlan(raw: unknown, lang: Lang, emergencyFallback: str
     }
   }
   if (!isRecord(v)) return null;
-  const headline = cleanText(v.headline, 160);
+  const headline = cleanText(v.headline, MAX_HEADLINE_CHARS);
   const workPlan = cleanList(v.workPlan, 2, 5);
   const waterAndBreaks = cleanList(v.waterAndBreaks, 1, 3);
   const warningSigns = cleanList(v.warningSigns, 2, 4);
-  let emergency = cleanText(v.emergency, 240);
+  let emergency = cleanText(v.emergency, MAX_EMERGENCY_CHARS);
   const shareText = clip(cleanText(v.shareText, 1_000), MAX_SHARE_CHARS);
   if (!headline || !workPlan || !waterAndBreaks || !warningSigns || !shareText) return null;
   if (lang === "hi" && !DEVANAGARI.test(headline + workPlan.join(""))) return null;
   if (!emergency.includes("112") || !emergency.includes("108")) emergency = emergencyFallback;
   return { headline, workPlan, waterAndBreaks, warningSigns, emergency, shareText };
+}
+
+/** Shape check for a /api/plan reply received by the browser. */
+export function isPlanResponse(v: unknown): v is PlanResponse {
+  if (!isRecord(v) || (v.source !== "ai" && v.source !== "fallback") || !isRecord(v.plan)) return false;
+  const p = v.plan;
+  const isList = (x: unknown) => Array.isArray(x) && x.every((i) => typeof i === "string");
+  return (
+    typeof p.headline === "string" &&
+    p.headline.length > 0 &&
+    isList(p.workPlan) &&
+    isList(p.waterAndBreaks) &&
+    isList(p.warningSigns) &&
+    typeof p.emergency === "string" &&
+    typeof p.shareText === "string"
+  );
 }

@@ -1,96 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import StepHeading from "@/components/StepHeading";
 import { useLang } from "@/components/LangProvider";
-import type { Strings } from "@/lib/i18n";
-import { DEFAULT_CITIES, MAX_QUERY_LENGTH, placeLabel, searchCities, type Place } from "@/lib/weather";
+import { useCitySearch } from "@/hooks/useCitySearch";
+import { useGeolocation } from "@/hooks/useGeolocation";
+import { placeName } from "@/lib/i18n";
+import { DEFAULT_CITIES, MAX_QUERY_LENGTH, placeLabel, type Place } from "@/lib/weather";
 
 type Props = {
   selected: Place | null;
   onSelect: (place: Place) => void;
 };
 
-type ErrorKey = "searchFailed" | "geoUnsupported" | "geoDenied" | "geoFailed";
-
-/** Display name for a place in the current language. */
-export function placeName(p: Place, t: Strings): string {
-  if (p.id === "my-location") return t.location.myLocation;
-  return t.cityName[p.id] ?? placeLabel(p);
-}
-
+/** Step 1: popular-city chips, a search box, and "Use my location". */
 export default function LocationPicker({ selected, onSelect }: Props) {
   const { t } = useLang();
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Place[] | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [error, setError] = useState<ErrorKey | null>(null);
-  const [locating, setLocating] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
-
-  async function runSearch(q: string) {
-    abortRef.current?.abort();
-    if (q.trim().length < 2) {
-      setResults(null);
-      setSearching(false);
-      return;
-    }
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setSearching(true);
-    setError(null);
-    try {
-      const found = await searchCities(q, controller.signal);
-      if (!controller.signal.aborted) setResults(found);
-    } catch {
-      if (controller.signal.aborted) return;
-      setResults(null);
-      setError("searchFailed");
-    } finally {
-      if (!controller.signal.aborted) setSearching(false);
-    }
-  }
-
-  // Search as you type, after a short pause.
-  useEffect(() => {
-    const id = setTimeout(() => void runSearch(query), 400);
-    return () => clearTimeout(id);
-  }, [query]);
-
-  useEffect(() => () => abortRef.current?.abort(), []);
+  const search = useCitySearch();
+  const geo = useGeolocation(choose);
+  const { query, results, searching } = search;
+  const error = geo.error ?? (search.failed ? "searchFailed" : null);
 
   function choose(place: Place) {
-    abortRef.current?.abort();
-    setQuery("");
-    setResults(null);
-    setError(null);
-    setSearching(false);
+    search.reset();
+    geo.clearError();
     onSelect(place);
-  }
-
-  function useMyLocation() {
-    if (!("geolocation" in navigator)) {
-      setError("geoUnsupported");
-      return;
-    }
-    setLocating(true);
-    setError(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        choose({
-          id: "my-location",
-          name: "My location",
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-        });
-      },
-      (err) => {
-        setLocating(false);
-        setError(err.code === err.PERMISSION_DENIED ? "geoDenied" : "geoFailed");
-      },
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 10 * 60_000 },
-    );
   }
 
   return (
@@ -132,7 +65,7 @@ export default function LocationPicker({ selected, onSelect }: Props) {
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
-          void runSearch(query);
+          search.searchNow();
         }}
       >
         <label htmlFor="city-search" className="sr-only">
@@ -146,7 +79,10 @@ export default function LocationPicker({ selected, onSelect }: Props) {
           maxLength={MAX_QUERY_LENGTH}
           placeholder={t.location.placeholder}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            geo.clearError();
+            search.setQuery(e.target.value);
+          }}
           className="min-h-12 min-w-0 flex-1 rounded-lg border-2 border-stone-500 bg-white px-3 text-lg placeholder:text-stone-500 focus:border-loo-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-loo-300"
         />
         <button
@@ -159,12 +95,12 @@ export default function LocationPicker({ selected, onSelect }: Props) {
 
       <button
         type="button"
-        onClick={useMyLocation}
-        disabled={locating}
+        onClick={geo.locate}
+        disabled={geo.locating}
         className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border-2 border-loo-600 bg-white px-4 text-base font-bold text-loo-800 hover:bg-loo-50 disabled:opacity-60"
       >
         <span aria-hidden="true">🎯</span>
-        {locating ? t.location.finding : t.location.useMine}
+        {geo.locating ? t.location.finding : t.location.useMine}
       </button>
 
       <div aria-live="polite">
