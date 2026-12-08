@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* Warm, high-contrast heat palette, readable in bright sunlight. */
+@theme {
+  --color-sand: #fff8ef;
+  --color-ink: #1c1917;
+  --color-loo-50: #fff4e6;
+  --color-loo-100: #ffe4c2;
+  --color-loo-200: #ffc98a;
+  --color-loo-500: #f2700c;
+  --color-loo-600: #d9540a;
+  --color-loo-700: #b23c0b;
+  --color-loo-800: #8a2e0d;
+
+  /* Risk levels */
+  --color-risk-safe: #15803d;
+  --color-risk-caution: #facc15;
+  --color-risk-danger: #dc2626;
+  --color-risk-extreme: #18181b;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+    "Noto Sans Devanagari", "Nirmala UI", sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-sand);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* Visible keyboard focus everywhere. */
+:focus-visible {
+  outline: 3px solid var(--color-loo-700);
+  outline-offset: 2px;
+}
+
+/* Thin scrollbar for the horizontal timeline strip. */
+.scroll-strip {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-loo-200) transparent;
+  -webkit-overflow-scrolling: touch;
+}
