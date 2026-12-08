@@ -55,8 +55,8 @@ const REQUEST_TIMEOUT_MS = 12_000;
 /** Longest search text we send to the geocoder. */
 export const MAX_QUERY_LENGTH = 80;
 
-/** How long a live forecast stays fresh in the in-memory cache. Archive data never changes. */
-const FORECAST_CACHE_MS = 10 * 60_000;
+/** How long a live forecast stays fresh in the in-memory cache (Open-Meteo updates hourly). Archive data never changes. */
+const FORECAST_CACHE_MS = 30 * 60_000;
 const GEOCODE_CACHE_MS = 60 * 60_000;
 const CACHE_MAX_ENTRIES = 50;
 
